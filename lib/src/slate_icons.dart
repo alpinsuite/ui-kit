@@ -1432,6 +1432,37 @@ abstract final class SlateIcons {
       ..drawLine(const Offset(3, 13.2), const Offset(13, 13.2), stroke);
   }
 
+  /// A capital and a lowercase of the same letter: change case.
+  ///
+  /// The pair is the meaning. One letter says "text"; two sizes of the *same*
+  /// letter say "the case of it", which is why the small one has to stay
+  /// readable as an `a` rather than becoming a blob beside the `A`.
+  ///
+  /// **The crossbar sits lower than a letterform would put it** -- three
+  /// quarters of the way down rather than [fontColor]'s three fifths. That is
+  /// forced by the pixel grid, not chosen: at fifteen pixels the counter above
+  /// the bar is about four pixels by two, and drawn at the correct height it
+  /// closes into a solid triangle and the A stops being an A. The version with
+  /// the letterform-correct bar was rendered and rejected on exactly that.
+  ///
+  /// The `A` is also narrower than [fontColor]'s, which has the whole box to
+  /// itself. Sharing the box with an `a` is what pays for the second letter.
+  static void changeCase(Canvas canvas, Paint stroke) {
+    canvas
+      // The capital.
+      ..drawPath(
+        Path()
+          ..moveTo(1.2, 11.8)
+          ..lineTo(4.4, 2)
+          ..lineTo(7.6, 11.8),
+        stroke,
+      )
+      ..drawLine(const Offset(2, 9.4), const Offset(6.8, 9.4), stroke)
+      // The lowercase: a closed bowl and a stem down its right side.
+      ..drawCircle(const Offset(11.5, 9.2), 2.5, stroke)
+      ..drawLine(const Offset(14, 6.7), const Offset(14, 11.8), stroke);
+  }
+
   /// An A with a cross beside it: strip what was applied and leave the letter.
   ///
   /// A cross rather than an eraser — a rubber drawn at sixteen pixels is an

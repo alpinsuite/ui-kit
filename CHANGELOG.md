@@ -9,6 +9,26 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateIcons.changeCase`** — a capital and a lowercase of the same letter,
+  which is Word's mark for Change Case. It replaces `swap` as the stand-in, and
+  `swap` was saying the wrong thing: two arrows head to tail mean *exchange*.
+
+  The pair is the meaning. One letter says "text"; two sizes of the same letter
+  say "the case of it" — so the small one has to stay readable as an `a` rather
+  than becoming a blob beside the `A`, which is the whole difficulty at fifteen
+  pixels.
+
+  Eight candidates were rendered at working size and magnified with no
+  filtering, beside `sigma`, `symbol`, `percent`, `fx`, `bold` and `fontColor`
+  for the family, and beside `swap` so the improvement was shown rather than
+  assumed. **The crossbar sits lower than a letterform would put it** — three
+  quarters of the way down rather than `fontColor`'s three fifths — and that is
+  forced by the pixel grid rather than chosen: the version with the correct bar
+  height was drawn, rendered, and rejected because the counter above it closes
+  into a solid triangle and the `A` stops being an `A`. The capital is also
+  narrower than `fontColor`'s, which has the whole box to itself; sharing the
+  box is what pays for the second letter.
+
 - **`SlateRibbonSplitButton`** — Word's Paste: one ribbon cell, the glyph on top
   runs the command and the name and chevron underneath open the alternatives.
   Two targets in one cell, so the common case costs one click and never shows
