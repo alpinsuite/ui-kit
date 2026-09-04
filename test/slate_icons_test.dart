@@ -94,6 +94,7 @@ const Map<String, SlateIconDraw> _glyphs = <String, SlateIconDraw>{
   'orientation': SlateIcons.orientation,
   'pageWidth': SlateIcons.pageWidth,
   'bookmark': SlateIcons.bookmark,
+  'crossReference': SlateIcons.crossReference,
   'symbol': SlateIcons.symbol,
   'fontColor': SlateIcons.fontColor,
   'changeCase': SlateIcons.changeCase,

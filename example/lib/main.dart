@@ -1047,6 +1047,7 @@ class _GalleryState extends State<_Gallery> {
       'orientation': SlateIcons.orientation,
       'pageWidth': SlateIcons.pageWidth,
       'bookmark': SlateIcons.bookmark,
+      'crossReference': SlateIcons.crossReference,
       'symbol': SlateIcons.symbol,
       'fontColor': SlateIcons.fontColor,
       'changeCase': SlateIcons.changeCase,

@@ -1398,6 +1398,50 @@ abstract final class SlateIcons {
     );
   }
 
+  /// An arrow going *into* a page, through a break in its edge: a reference to
+  /// somewhere else in this document.
+  ///
+  /// The break is the glyph. An arrow that stops outside the sheet points *at*
+  /// a document; one that passes through the edge goes into it, which is what a
+  /// cross-reference does — and the two were drawn side by side before this one
+  /// was chosen.
+  ///
+  /// It has to differ from its neighbours by more than the position of a mark:
+  /// it sits beside [link] and [bookmark], a row under [header] and [footer],
+  /// and near [margins] and [pageWidth], so a page with something small on it
+  /// was already several glyphs in the same band. Breaking the outline changes
+  /// the silhouette rather than the contents, which is what none of those do.
+  ///
+  /// Rejected on the sheet, all at fifteen pixels: the arrow crossing an
+  /// unbroken edge (the head lands on the outline and the two smear together),
+  /// lines of text on the page (they close into a block and it becomes [header]
+  /// with an arrow), a filled bar inside marking the target (it lines up with
+  /// the shaft and reads as one stroke straight through the page), and two
+  /// pages with an arrow between them (each sheet is under five pixels wide and
+  /// the pair reads as merging cells).
+  static void crossReference(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawPath(
+        // The sheet, left open where the arrow goes through.
+        Path()
+          ..moveTo(6.6, 6.2)
+          ..lineTo(6.6, 2.6)
+          ..lineTo(13.4, 2.6)
+          ..lineTo(13.4, 13.4)
+          ..lineTo(6.6, 13.4)
+          ..lineTo(6.6, 9.8),
+        stroke,
+      )
+      ..drawLine(const Offset(1.4, 8), const Offset(10.4, 8), stroke)
+      ..drawPath(
+        Path()
+          ..moveTo(8, 5.6)
+          ..lineTo(10.4, 8)
+          ..lineTo(8, 10.4),
+        stroke,
+      );
+  }
+
   /// An omega, which is what Word's Symbol button shows.
   ///
   /// Deliberately not [sigma]: a capital sigma means *sum*, and it already

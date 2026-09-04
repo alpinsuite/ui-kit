@@ -9,6 +9,33 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateIcons.crossReference`** — an arrow going *into* a page, through a
+  break in its edge. It replaces `arrowRight` as the stand-in, and `arrowRight`
+  was saying the wrong thing: a bare arrow means "next", not "a reference to
+  somewhere else in this document".
+
+  **The break in the outline is the glyph.** An arrow that stops outside the
+  sheet points *at* a document; one that passes through the edge goes into it,
+  which is what a cross-reference does. Both were drawn and rendered side by
+  side before this one was chosen.
+
+  The hard part was company rather than legibility. It sits beside `link` and
+  `bookmark`, a row under `header` and `footer`, and near `margins` and
+  `pageWidth` — so "a page with a small mark on it" was already several glyphs
+  in the same band, and a fifth had to differ by more than where its mark sits.
+  Breaking the outline changes the silhouette rather than the contents, which is
+  what none of the others do.
+
+  Twelve candidates over three rounds, all rendered at fifteen pixels and
+  magnified with no filtering, beside the glyphs it will actually be adjacent to
+  rather than against an empty background. Four were rejected on what the sheet
+  showed: an arrow crossing an *unbroken* edge smears its head into the outline;
+  lines of text on the page close into a block and it becomes `header` with an
+  arrow; a filled bar inside marking the target lines up with the shaft and
+  reads as one stroke straight through the page; and two pages with an arrow
+  between them give each sheet under five pixels of width and read as merging
+  cells.
+
 - **`SlateRibbon.collapsed`** — the band put away, leaving the tab strip. Word
   binds Ctrl+F1 to exactly this, and a 92px band over a 32px strip is a quarter
   of a laptop's chrome.
