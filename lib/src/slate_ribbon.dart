@@ -1,6 +1,9 @@
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsRole;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 
 import 'slate_controls.dart';
 import 'slate_focus.dart';
@@ -141,6 +144,17 @@ class SlateRibbonTab {
 ///
 /// Which tab is selected stays the caller's. The ribbon reports the id that was
 /// clicked and draws whichever one it is told to.
+///
+/// **The strip is one tab stop, and the arrows move within it** — a roving
+/// tabindex, which is what a desktop tab strip and the ARIA tabs pattern both
+/// do. `Tab` enters the strip at the *selected* tab, Left and Right move and
+/// select, Home and End go to the ends, and `Tab` again leaves the strip
+/// altogether rather than walking along it.
+///
+/// The commands in the band below are still a stop each. Getting past those is
+/// a separate question with a real decision in it — Word answers it with Alt
+/// access keys rather than with traversal — and it is deliberately not guessed
+/// at here.
 class SlateRibbon extends StatefulWidget {
   const SlateRibbon({
     required this.tabs,
@@ -170,9 +184,23 @@ class _SlateRibbonState extends State<SlateRibbon> {
   final ScrollController _strip = ScrollController();
   final ScrollController _band = ScrollController();
 
+  /// One focus node per tab, owned here rather than by the tab.
+  ///
+  /// Moving between tabs is the strip's business, and it has to be able to hand
+  /// focus to a tab other than the one currently building — which it cannot do
+  /// if each tab keeps its node to itself.
+  final List<FocusNode> _tabNodes = <FocusNode>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _syncNodes();
+  }
+
   @override
   void didUpdateWidget(SlateRibbon oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncNodes();
     // A tab opens at its first group. Carrying the offset across means the
     // commands somebody last scrolled to on one tab decide where a different
     // tab opens, which reads as a band that has lost its first group.
@@ -189,9 +217,100 @@ class _SlateRibbonState extends State<SlateRibbon> {
 
   @override
   void dispose() {
+    for (final node in _tabNodes) {
+      node.dispose();
+    }
     _strip.dispose();
     _band.dispose();
     super.dispose();
+  }
+
+  /// Index of the selected tab, or -1 when the id names none of them.
+  int get _selectedIndex {
+    for (var i = 0; i < widget.tabs.length; i++) {
+      if (widget.tabs[i].id == widget.selectedId) return i;
+    }
+    return -1;
+  }
+
+  /// Where an arrow key counts from: the tab that actually has focus, falling
+  /// back to the selected one.
+  ///
+  /// The two are normally the same, because the arrows select as they move. They
+  /// come apart when a caller declines a selection it was reported — and
+  /// counting from the selection there would leave the arrows pinned to one
+  /// tab, walking to the same neighbour and back for ever.
+  int get _focusedIndex {
+    for (var i = 0; i < _tabNodes.length; i++) {
+      if (_tabNodes[i].hasFocus) return i;
+    }
+    final selected = _selectedIndex;
+    return selected < 0 ? 0 : selected;
+  }
+
+  /// Keeps one node per tab, and keeps exactly one of them reachable by `Tab`.
+  ///
+  /// A roving tabindex, which is what a desktop tab strip and the ARIA tabs
+  /// pattern both do: the strip is **one** stop, `Tab` enters it at the selected
+  /// tab, the arrows move within it, and `Tab` again leaves it altogether. The
+  /// alternative — every tab its own stop — puts the whole command surface
+  /// between the window furniture and the document, so somebody heading for
+  /// their text with the keyboard walks the entire ribbon to get there.
+  ///
+  /// Nodes are never removed, only added. A shorter tab list leaves a spare node
+  /// unattached, which costs nothing; disposing it here would free a node whose
+  /// [Focus] is still mounted for the rest of this frame.
+  void _syncNodes() {
+    while (_tabNodes.length < widget.tabs.length) {
+      _tabNodes.add(
+        FocusNode(debugLabel: 'SlateRibbon tab ${_tabNodes.length}'),
+      );
+    }
+    // With nothing selected the first tab holds the stop, or the strip would be
+    // unreachable from the keyboard entirely.
+    final selected = _selectedIndex;
+    final stop = selected < 0 ? 0 : selected;
+    for (var i = 0; i < _tabNodes.length; i++) {
+      _tabNodes[i].skipTraversal = i != stop;
+    }
+  }
+
+  /// Arrows, Home and End, handled above the tabs so one node sees them all.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (widget.tabs.isEmpty) return KeyEventResult.ignored;
+
+    final from = _focusedIndex;
+    final last = widget.tabs.length - 1;
+    final int to;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowRight:
+        // Wrapping, as Word's ribbon and the ARIA pattern both do. A strip is a
+        // short ring the user can see all of, not a list with an end to fall
+        // off.
+        to = from == last ? 0 : from + 1;
+      case LogicalKeyboardKey.arrowLeft:
+        to = from == 0 ? last : from - 1;
+      case LogicalKeyboardKey.home:
+        to = 0;
+      case LogicalKeyboardKey.end:
+        to = last;
+      default:
+        return KeyEventResult.ignored;
+    }
+
+    _tabNodes[to].requestFocus();
+    // The arrow *selects*, rather than moving focus and waiting for Enter.
+    // Word does, and the reason it can is that a ribbon tab costs nothing to
+    // visit: it swaps the band and changes no document. Where arrowing onto a
+    // thing would commit to it — a list of files about to be deleted — the
+    // other half of the convention is the right one.
+    if (widget.tabs[to].id != widget.selectedId) {
+      widget.onSelected(widget.tabs[to].id);
+    }
+    return KeyEventResult.handled;
   }
 
   @override
@@ -209,34 +328,60 @@ class _SlateRibbonState extends State<SlateRibbon> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // A group of its own: the tabs are one thing to the keyboard, not a
-        // stop each interleaved with whatever the geometry puts beside them.
+        // A group of its own: the strip and whatever is pinned beside it are one
+        // run to the keyboard, not stops interleaved with whatever the geometry
+        // puts nearby.
         FocusTraversalGroup(
-          child: Container(
-            height: metrics.tabHeight,
-            color: palette.chrome,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: _Sideways(
-                    controller: _strip,
-                    child: Row(
-                      // A row in a horizontal scroll view has an unbounded
-                      // main axis: it must size to its children.
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        for (final tab in widget.tabs)
-                          _RibbonTab(
-                            tab: tab,
-                            selected: tab.id == widget.selectedId,
-                            onSelected: () => widget.onSelected(tab.id),
-                          ),
-                      ],
+          // Above the tabs rather than on each of them, so one handler sees the
+          // arrows whichever tab holds focus. It takes no focus itself; a
+          // [Focus] is in the ancestor chain of the nodes below it either way,
+          // which is all a key handler needs.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onKey,
+            child: Container(
+              height: metrics.tabHeight,
+              color: palette.chrome,
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    // One node for the whole strip, and the children announced
+                    // separately inside it, so a screen reader hears a tab strip
+                    // with a selected tab in it rather than a row of unrelated
+                    // buttons.
+                    child: _Sideways(
+                      controller: _strip,
+                      child: Semantics(
+                        // Inside the scroll view, wrapping the tabs and nothing
+                        // else. A tab bar node is checked for having none but
+                        // tab-role children, and outside the scroll view its
+                        // one child is the scrollable.
+                        role: widget.tabs.isEmpty
+                            ? SemanticsRole.none
+                            : SemanticsRole.tabBar,
+                        container: true,
+                        explicitChildNodes: true,
+                        child: Row(
+                          // A row in a horizontal scroll view has an unbounded
+                          // main axis: it must size to its children.
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            for (final (index, tab) in widget.tabs.indexed)
+                              _RibbonTab(
+                                tab: tab,
+                                selected: tab.id == widget.selectedId,
+                                focusNode: _tabNodes[index],
+                                onSelected: () => widget.onSelected(tab.id),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                ...widget.trailing,
-              ],
+                  ...widget.trailing,
+                ],
+              ),
             ),
           ),
         ),
@@ -350,11 +495,17 @@ class _RibbonTab extends StatefulWidget {
   const _RibbonTab({
     required this.tab,
     required this.selected,
+    required this.focusNode,
     required this.onSelected,
   });
 
   final SlateRibbonTab tab;
   final bool selected;
+
+  /// Supplied by the strip, which sets `skipTraversal` on it: only the selected
+  /// tab is a stop, and the arrows move which node that is.
+  final FocusNode focusNode;
+
   final VoidCallback onSelected;
 
   @override
@@ -375,13 +526,24 @@ class _RibbonTabState extends State<_RibbonTab> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: SlateFocusable(
+        focusNode: widget.focusNode,
         onPressed: widget.onSelected,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onSelected,
           child: Semantics(
+            // A tab, not a button. Announced as buttons these are N unrelated
+            // controls that happen to sit in a row, with nothing saying that
+            // choosing one unchooses the rest; `inMutuallyExclusiveGroup` says
+            // it on the platforms that have no tab role to map onto.
+            //
+            // What is still missing is Flutter's own "Tab 2 of 4" — that is a
+            // localised string, and this kit ships no localisations. A caller
+            // that wants it puts it in [SlateRibbonTab.tooltip], which is what
+            // a screen reader reads here when it is set.
+            role: SemanticsRole.tab,
+            inMutuallyExclusiveGroup: true,
             label: widget.tab.tooltip ?? widget.tab.label,
-            button: true,
             selected: widget.selected,
             child: Container(
               height: metrics.tabHeight,

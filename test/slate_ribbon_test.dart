@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
 
@@ -86,10 +87,86 @@ SemanticsProperties tabPropertiesFor(WidgetTester tester, String label) {
           (w) =>
               w is Semantics &&
               w.properties.label == label &&
-              w.properties.button == true,
+              w.properties.role == SemanticsRole.tab,
         ),
       )
       .properties;
+}
+
+/// What the caller believes is selected, and everything the ribbon has reported.
+class Selection {
+  Selection(this.value);
+
+  String value;
+  final List<String> log = <String>[];
+}
+
+/// A ribbon of [ids] between two ordinary buttons, wired to a real selection.
+///
+/// The sentinels are the point: a test that only looks inside the strip cannot
+/// see the finding this exists for, which is how many stops the strip puts
+/// between the thing above it and the thing below.
+Widget keyboardHost(
+  Selection selection, {
+  List<String> ids = const <String>['a', 'b', 'c', 'd'],
+}) => StatefulBuilder(
+  builder: (BuildContext context, StateSetter setState) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      SlateButton(label: 'Before', onPressed: () {}),
+      SlateRibbon(
+        tabs: <SlateRibbonTab>[
+          for (final id in ids)
+            SlateRibbonTab(
+              id: id,
+              label: id.toUpperCase(),
+              // Empty, so the only stops in play are the strip's own. How a
+              // keyboard user gets past the band's controls is a separate
+              // question with a design decision in it.
+              body: (_) => const SizedBox.shrink(),
+            ),
+        ],
+        selectedId: selection.value,
+        onSelected: (String id) => setState(() {
+          selection.value = id;
+          selection.log.add(id);
+        }),
+      ),
+      SlateButton(label: 'After', onPressed: () {}),
+    ],
+  ),
+);
+
+/// The label inside whatever currently holds primary focus.
+///
+/// Read off the real focus manager rather than off the widget tree. A test that
+/// asserts a Focus widget exists proves only that one was built — this project
+/// has shipped that mistake twice — and the question here is where focus
+/// actually went.
+String? focusedLabel(WidgetTester tester) {
+  final context = tester.binding.focusManager.primaryFocus?.context;
+  if (context == null) return null;
+
+  final found = <String>[];
+  void visit(Element element) {
+    final widget = element.widget;
+    if (widget is Text && widget.data != null) found.add(widget.data!);
+    element.visitChildren(visit);
+  }
+
+  (context as Element).visitChildren(visit);
+  return found.isEmpty ? null : found.first;
+}
+
+/// Presses Tab [times] and reports where focus landed after each press.
+Future<List<String?>> tabThrough(WidgetTester tester, int times) async {
+  final stops = <String?>[];
+  for (var i = 0; i < times; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    stops.add(focusedLabel(tester));
+  }
+  return stops;
 }
 
 void main() {
@@ -310,6 +387,220 @@ void main() {
         lessThan(top + const SlateMetrics().tabHeight),
         reason: 'trailing controls belong in the strip, not in the band',
       );
+    });
+
+    group('the keyboard', () {
+      // A roving tabindex: the strip is one stop, Tab enters it at the selected
+      // tab, the arrows move within it, and Tab again leaves it. Every test
+      // here drives real keys and reads the real focus manager.
+
+      testWidgets('Tab enters the strip at the selected tab, not the first', (
+        tester,
+      ) async {
+        final selection = Selection('c');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+
+        expect(await tabThrough(tester, 1), <String?>['Before']);
+        expect(await tabThrough(tester, 1), <String?>['C']);
+      });
+
+      testWidgets('the strip is exactly one tab stop', (tester) async {
+        // The finding this exists for: every tab its own stop put the whole
+        // command surface between the window furniture and the document. Four
+        // tabs, and the run from Before to After passes through one of them.
+        final selection = Selection('c');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+
+        expect(await tabThrough(tester, 4), <String?>[
+          'Before',
+          'C',
+          'After',
+          'Before',
+        ]);
+      });
+
+      testWidgets(
+        'Tab out of the strip leaves it rather than moving along it',
+        (tester) async {
+          final selection = Selection('a');
+          await tester.pumpWidget(wrap(keyboardHost(selection)));
+
+          await tabThrough(tester, 2);
+          expect(focusedLabel(tester), 'A');
+
+          expect(await tabThrough(tester, 1), <String?>['After']);
+          expect(selection.value, 'a', reason: 'tabbing out changed the tab');
+        },
+      );
+
+      testWidgets('the stop moves with the selection', (tester) async {
+        // The roving half of a roving tabindex. Arrow onto the last tab, then
+        // Tab: it has to leave the strip, which it only does if the stop moved
+        // off the tab that used to hold it.
+        final selection = Selection('a');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+
+        await tabThrough(tester, 2);
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(focusedLabel(tester), 'D');
+
+        expect(await tabThrough(tester, 1), <String?>['After']);
+      });
+
+      testWidgets('Right selects the next tab and takes focus with it', (
+        tester,
+      ) async {
+        // Selecting on arrow rather than moving focus and waiting for Enter is
+        // Word's behaviour, and it is safe here because visiting a ribbon tab
+        // swaps the band and changes no document.
+        final selection = Selection('a');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+
+        expect(selection.value, 'b');
+        expect(selection.log, <String>['b']);
+        expect(focusedLabel(tester), 'B');
+      });
+
+      testWidgets('Left selects the previous one', (tester) async {
+        final selection = Selection('c');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+
+        expect(selection.value, 'b');
+        expect(focusedLabel(tester), 'B');
+      });
+
+      testWidgets('Right from the last tab wraps to the first', (tester) async {
+        final selection = Selection('d');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+        expect(focusedLabel(tester), 'D');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+
+        expect(selection.value, 'a');
+        expect(focusedLabel(tester), 'A');
+      });
+
+      testWidgets('Left from the first wraps to the last', (tester) async {
+        final selection = Selection('a');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+
+        expect(selection.value, 'd');
+        expect(focusedLabel(tester), 'D');
+      });
+
+      testWidgets('Home and End go to the ends', (tester) async {
+        final selection = Selection('b');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(selection.value, 'd');
+        expect(focusedLabel(tester), 'D');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.pumpAndSettle();
+        expect(selection.value, 'a');
+        expect(focusedLabel(tester), 'A');
+      });
+
+      testWidgets('Enter still activates the focused tab', (tester) async {
+        // The arrows select, but a focused control answering Enter is the other
+        // half of what a keyboard user expects, and SlateFocusable already
+        // provides it. Worth pinning: the arrow handler must not have eaten it.
+        final selection = Selection('c');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(selection.log, <String>['c']);
+      });
+
+      testWidgets('the arrows do nothing from outside the strip', (
+        tester,
+      ) async {
+        // Handled on a node above the tabs, not globally. With focus on the
+        // button above the ribbon, Right is the traversal key it always was.
+        final selection = Selection('b');
+        await tester.pumpWidget(wrap(keyboardHost(selection)));
+        await tabThrough(tester, 1);
+        expect(focusedLabel(tester), 'Before');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+
+        expect(selection.value, 'b');
+        expect(selection.log, isEmpty);
+      });
+
+      testWidgets('a one-tab strip survives its own arrow keys', (
+        tester,
+      ) async {
+        final selection = Selection('a');
+        await tester.pumpWidget(
+          wrap(keyboardHost(selection, ids: const <String>['a'])),
+        );
+        await tabThrough(tester, 2);
+        expect(focusedLabel(tester), 'A');
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(focusedLabel(tester), 'A');
+        expect(selection.log, isEmpty, reason: 'reselected the only tab');
+      });
+    });
+
+    group('what a screen reader hears', () {
+      testWidgets('a tab strip, not a row of unrelated buttons', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(wrap(ribbon()));
+
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.role == SemanticsRole.tabBar,
+          ),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      testWidgets('each tab is a tab, in a group only one can be chosen from', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(wrap(ribbon()));
+
+        for (final label in <String>['Home', 'Insert']) {
+          final properties = tabPropertiesFor(tester, label);
+          expect(properties.role, SemanticsRole.tab, reason: label);
+          expect(properties.inMutuallyExclusiveGroup, isTrue, reason: label);
+          // Announced as buttons, N tabs are N controls that happen to sit in
+          // a row, with nothing saying that choosing one unchooses the rest.
+          expect(properties.button, isNot(isTrue), reason: label);
+        }
+        handle.dispose();
+      });
     });
 
     testWidgets('draws no shadow anywhere', (tester) async {

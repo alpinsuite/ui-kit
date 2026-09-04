@@ -7,6 +7,41 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **`SlateRibbon`'s tab strip is one tab stop, and the arrows move within it.**
+  A roving tabindex, which is what a desktop tab strip and the ARIA tabs pattern
+  both do: `Tab` enters the strip at the *selected* tab, Left and Right move
+  along it, Home and End go to the ends, and `Tab` again leaves the strip
+  altogether rather than walking to the next tab.
+
+  It fixes two things at once. The strip had no arrow-key movement at all, and
+  every tab was its own stop — so a four-tab ribbon put four stops between the
+  window furniture and the document, and somebody heading for their text with
+  the keyboard walked the command surface to get there.
+
+  Left and Right **select** as they move, rather than moving focus and waiting
+  for Enter. That is Word's behaviour, and what makes it safe is that visiting a
+  ribbon tab swaps the band and changes no document; where arrowing onto a thing
+  would commit to it, the other half of the convention is the right one. Enter
+  and Space still activate, as they do on every control in this kit. The arrows
+  wrap at both ends — a strip is a short ring the user can see all of.
+
+  **The commands in the band below are still a stop each.** Getting past those
+  is a separate question with a real decision in it (Word answers it with Alt
+  access keys, not with traversal) and it is deliberately not guessed at here.
+
+- **A ribbon tab announces as a tab.** `SemanticsRole.tab` on each one and
+  `SemanticsRole.tabBar` on the strip, plus `inMutuallyExclusiveGroup` for the
+  platforms with no tab role to map onto. They were announcing as buttons with a
+  selected flag, which is N unrelated controls that happen to sit in a row, with
+  nothing saying that choosing one unchooses the rest.
+
+  Still missing is Flutter's own "Tab 2 of 4" position announcement: that is a
+  localised string and this kit ships no localisations. A caller who wants it
+  puts it in `SlateRibbonTab.tooltip`, which is what a screen reader reads when
+  it is set.
+
 ### Added
 
 - **Nine glyphs a word processor's ribbon needs** — `bookmark`, `header`,
