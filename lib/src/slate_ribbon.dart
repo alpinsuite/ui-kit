@@ -315,6 +315,7 @@ class SlateRibbon extends StatefulWidget {
     required this.selectedId,
     required this.onSelected,
     this.trailing = const <Widget>[],
+    this.collapsed = false,
     super.key,
   });
 
@@ -329,6 +330,19 @@ class SlateRibbon extends StatefulWidget {
   /// Controls pinned to the trailing edge of the tab strip — collapsing the
   /// band, help, an account.
   final List<Widget> trailing;
+
+  /// Whether the band is put away, leaving the tab strip.
+  ///
+  /// **The band is not built at all**, rather than built at no height or built
+  /// and hidden: the point of collapsing a command surface is to give the
+  /// height back to whatever is under it, and a box of zero height still costs
+  /// the layout of everything inside it on every rebuild. The selected tab's
+  /// [SlateRibbonTab.body] is not called while this is true.
+  ///
+  /// The tabs stay, and stay clickable. What a click on one *means* while
+  /// collapsed is the caller's: [onSelected] is reported as it always is, and a
+  /// caller that wants Word's behaviour expands in response to it.
+  final bool collapsed;
 
   @override
   State<SlateRibbon> createState() => _SlateRibbonState();
@@ -496,7 +510,18 @@ class _SlateRibbonState extends State<SlateRibbon> {
             onKeyEvent: _onKey,
             child: Container(
               height: metrics.tabHeight,
-              color: palette.chrome,
+              decoration: BoxDecoration(color: palette.chrome),
+              // Collapsed, the strip is the whole of the band and needs the
+              // hairline the band would have carried — without it the chrome
+              // runs into the document. Painted over rather than bordered, for
+              // the reason the band's own says.
+              foregroundDecoration: widget.collapsed
+                  ? BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: palette.separator),
+                      ),
+                    )
+                  : null,
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -539,40 +564,41 @@ class _SlateRibbonState extends State<SlateRibbon> {
             ),
           ),
         ),
-        Container(
-          height: metrics.ribbonHeight,
-          decoration: BoxDecoration(color: palette.panel),
-          // The hairline is painted over the band rather than bordering it. A
-          // border on the decoration insets the child by its width, which
-          // leaves the body a pixel shorter than the height a group is built
-          // to — so every group overflows the band it was measured for.
-          foregroundDecoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: palette.separator)),
-          ),
-          // The scrollbar is laid *over* the band rather than under it. The
-          // band is a fixed height every group is measured against, and a bar
-          // taking eleven of those pixels off the bottom would shorten every
-          // group by them whether or not there was anything to scroll.
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: _Sideways(
-                  controller: _band,
-                  child: body?.call(context) ?? const SizedBox.shrink(),
+        if (!widget.collapsed)
+          Container(
+            height: metrics.ribbonHeight,
+            decoration: BoxDecoration(color: palette.panel),
+            // The hairline is painted over the band rather than bordering it. A
+            // border on the decoration insets the child by its width, which
+            // leaves the body a pixel shorter than the height a group is built
+            // to — so every group overflows the band it was measured for.
+            foregroundDecoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: palette.separator)),
+            ),
+            // The scrollbar is laid *over* the band rather than under it. The
+            // band is a fixed height every group is measured against, and a bar
+            // taking eleven of those pixels off the bottom would shorten every
+            // group by them whether or not there was anything to scroll.
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: _Sideways(
+                    controller: _band,
+                    child: body?.call(context) ?? const SizedBox.shrink(),
+                  ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SlateScrollbar.forController(
-                  axis: Axis.horizontal,
-                  controller: _band,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SlateScrollbar.forController(
+                    axis: Axis.horizontal,
+                    controller: _band,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

@@ -9,6 +9,28 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateRibbon.collapsed`** — the band put away, leaving the tab strip. Word
+  binds Ctrl+F1 to exactly this, and a 92px band over a 32px strip is a quarter
+  of a laptop's chrome.
+
+  **The band is not built at all** while it is set, rather than built at no
+  height or built and hidden. The point of collapsing a command surface is to
+  give the height back to whatever is under it, and a box of zero height still
+  costs the layout of everything inside it on every rebuild — which for a ribbon
+  is every keystroke that moves the caret between formats. The selected tab's
+  `body` builder is simply not called.
+
+  The tabs stay, and stay clickable. What a click *means* while collapsed is the
+  caller's business: `onSelected` is reported as it always is, and a caller that
+  wants Word's behaviour expands in response to it. The kit takes no view,
+  because the two reasonable answers — expand and stay expanded, or show the
+  band as a dismissing overlay — differ by a whole feature and only the
+  application knows which it has.
+
+  The strip picks up the hairline the band was carrying, or the chrome runs into
+  whatever is beneath it. `trailing` has always been documented as the place a
+  collapse control goes; now there is something for it to control.
+
 - **`SlateIcons.changeCase`** — a capital and a lowercase of the same letter,
   which is Word's mark for Change Case. It replaces `swap` as the stand-in, and
   `swap` was saying the wrong thing: two arrows head to tail mean *exchange*.

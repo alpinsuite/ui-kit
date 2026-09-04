@@ -52,11 +52,13 @@ Widget ribbon({
   String? selected = 'home',
   ValueChanged<String>? onSelected,
   List<Widget> trailing = const <Widget>[],
+  bool collapsed = false,
 }) => SlateRibbon(
   tabs: tabs(),
   selectedId: selected,
   onSelected: onSelected ?? (_) {},
   trailing: trailing,
+  collapsed: collapsed,
 );
 
 /// The tab strip's scrollable, and the band's, in the order they are built.
@@ -951,6 +953,65 @@ void main() {
 
         expect(band(tester).position.pixels, 0);
       });
+    });
+  });
+
+  group('collapsed', () {
+    testWidgets('puts the band away and keeps the strip', (tester) async {
+      await tester.pumpWidget(wrap(ribbon()));
+      final expanded = tester.getSize(find.byType(SlateRibbon));
+      expect(find.text('Bold'), findsOneWidget);
+
+      await tester.pumpWidget(wrap(ribbon(collapsed: true)));
+      await tester.pumpAndSettle();
+
+      // Not built at all, rather than built at no height: the point of putting
+      // a command surface away is giving the height back to what is under it.
+      expect(find.text('Bold'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Insert'), findsOneWidget);
+
+      const metrics = SlateMetrics();
+      expect(
+        tester.getSize(find.byType(SlateRibbon)).height,
+        expanded.height - metrics.ribbonHeight,
+      );
+      expect(
+        tester.getSize(find.byType(SlateRibbon)).height,
+        metrics.tabHeight,
+      );
+    });
+
+    testWidgets('the tabs still report a click', (tester) async {
+      final chosen = <String>[];
+      await tester.pumpWidget(
+        wrap(ribbon(collapsed: true, onSelected: chosen.add)),
+      );
+
+      await tester.tap(find.text('Insert'));
+      await tester.pumpAndSettle();
+
+      // What the click *means* while collapsed is the caller's: the strip
+      // reports it, and a caller wanting Word's behaviour expands in response.
+      expect(chosen, <String>['insert']);
+    });
+
+    testWidgets('the strip carries the hairline the band would have', (
+      tester,
+    ) async {
+      await tester.pumpWidget(wrap(ribbon(collapsed: true)));
+
+      // Without it the chrome runs into whatever is under the ribbon.
+      final strip = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(SlateRibbon),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(strip.foregroundDecoration, isA<BoxDecoration>());
+      expect((strip.foregroundDecoration! as BoxDecoration).border, isNotNull);
     });
   });
 
