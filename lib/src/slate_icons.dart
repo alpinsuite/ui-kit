@@ -409,6 +409,25 @@ abstract final class SlateIcons {
       ..drawLine(const Offset(6.5, 3.5), const Offset(6.5, 12.5), stroke);
   }
 
+  /// A window cut in two across the middle, with the splitter itself filled.
+  ///
+  /// The bar is the glyph. A frame with a plain rule through it is [sidebar]
+  /// turned on its side, and — more to the point — it is one line away from
+  /// [freezePanes], which is a frame ruled both ways with a corner filled.
+  /// Splitting a window makes a grabbable bar appear between two views of the
+  /// same document, so the bar is drawn as the solid thing it is, and the two
+  /// panes read as two views rather than as two rows of a table.
+  static void splitWindow(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawRect(const Rect.fromLTRB(2.5, 2.6, 13.5, 13.4), stroke)
+      ..drawRect(
+        const Rect.fromLTRB(2.5, 7.1, 13.5, 8.9),
+        Paint()
+          ..color = stroke.color
+          ..isAntiAlias = true,
+      );
+  }
+
   /// Four tiles: a thumbnail grid. Not `grid`, which is the 16-unit
   /// authoring grid every glyph is drawn against.
   static void tiles(Canvas canvas, Paint stroke) {
@@ -1192,6 +1211,190 @@ abstract final class SlateIcons {
     for (final x in const <double>[2.4, 6.6, 10.8]) {
       canvas.drawLine(Offset(x, 8), Offset(x + 2.8, 8), stroke);
     }
+  }
+
+  // Page furniture: what a word processor's Insert, Layout and View tabs put
+  // *on the page* rather than into the text.
+  //
+  // Two sheet proportions, not one, and the reason is legibility rather than
+  // taste. [header] and [footer] want a narrow portrait sheet, because on a
+  // wide one a band across the top is [splitWindow] with its splitter moved.
+  // [margins] and [pageWidth] want a wide one, because what has to be seen on
+  // them — an even white border, an arrow with two heads — is two pixels
+  // across on a narrow sheet and a smudge. Where two glyphs do share a sheet
+  // they share it exactly, which is what lets the mark be the thing the eye
+  // reads.
+
+  /// A page with a band across the top, and [footer] with the same band across
+  /// the bottom.
+  ///
+  /// An exact mirror about the middle of the sheet, on purpose. The two
+  /// commands differ in one thing — which end of the page the running text sits
+  /// at — and a pair of glyphs that differed in several would leave the reader
+  /// comparing details instead of seeing the answer.
+  ///
+  /// The band is filled, full-width and twice a stroke thick. Drawn at the
+  /// weight of the body lines and inset from the page edges the way they are,
+  /// it is a third rule rather than a band: at fifteen pixels the first
+  /// attempt read as a page with three stripes on it either way up, and the
+  /// mirror was invisible. Solid against thin survives; thick against thin does
+  /// not.
+  static void header(Canvas canvas, Paint stroke) =>
+      _runningText(canvas, stroke, atTop: true);
+
+  /// A page with a band across the bottom. The mirror of [header].
+  static void footer(Canvas canvas, Paint stroke) =>
+      _runningText(canvas, stroke, atTop: false);
+
+  static void _runningText(Canvas canvas, Paint stroke, {required bool atTop}) {
+    canvas
+      ..drawRect(const Rect.fromLTRB(4, 2.5, 12, 13.5), stroke)
+      ..drawRect(
+        atTop
+            ? const Rect.fromLTRB(4, 2.5, 12, 5.6)
+            : const Rect.fromLTRB(4, 10.4, 12, 13.5),
+        Paint()
+          ..color = stroke.color
+          ..isAntiAlias = true,
+      );
+    for (final y
+        in atTop ? const <double>[8.4, 11.2] : const <double>[7.6, 4.8]) {
+      canvas.drawLine(Offset(5.6, y), Offset(10.4, y), stroke);
+    }
+  }
+
+  /// A hash, filling the grid: the mark for a number.
+  ///
+  /// No sheet behind it, which was the first thing tried and the thing that
+  /// failed. A page leaves about seven pixels of interior at working size, and
+  /// a hash inside that is four strokes with sub-pixel gaps — it renders as a
+  /// dark square. Put outside the sheet it is a smear beside a box. The hash
+  /// needs the whole grid, and having it, it is crisp.
+  ///
+  /// A hash rather than a numeral for the same reason [stepBadge]'s comment
+  /// gives, and for one more: whichever digit were drawn would be a claim about
+  /// where a document's numbering starts.
+  static void pageNumber(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawLine(const Offset(6.9, 2.8), const Offset(5.5, 13.2), stroke)
+      ..drawLine(const Offset(11.1, 2.8), const Offset(9.7, 13.2), stroke)
+      ..drawLine(const Offset(3.2, 6.2), const Offset(13.2, 6.2), stroke)
+      ..drawLine(const Offset(2.8, 9.8), const Offset(12.8, 9.8), stroke);
+  }
+
+  /// A sheet with the text block filled, so the margin is the white round it.
+  ///
+  /// The dashed inner rectangle Word draws is not available at this size: a
+  /// dash and its gap together come to about a pixel, so the rule renders
+  /// solid, and the glyph is then two concentric rectangles a pixel and a half
+  /// apart — a smudge. Filling the block inverts the problem and gives the
+  /// margin the room instead.
+  ///
+  /// On a wide sheet rather than a portrait one, and the inset is equal on all
+  /// four sides. A portrait sheet leaves under two pixels at the left and right
+  /// and the block fuses with the frame down both edges, which is a page with a
+  /// picture on it. Even white all the way round is the whole message.
+  static void margins(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawRect(const Rect.fromLTRB(2.6, 2.5, 13.4, 13.5), stroke)
+      ..drawRect(
+        const Rect.fromLTRB(5.2, 5.1, 10.8, 10.9),
+        Paint()
+          ..color = stroke.color
+          ..isAntiAlias = true,
+      );
+  }
+
+  /// A page and the arrow that turns it.
+  ///
+  /// Not two pages side by side, one portrait and one landscape: at fifteen
+  /// pixels each sheet is under five pixels across and the difference between
+  /// the two proportions is a pixel. One sheet the reader can see is portrait,
+  /// with the turn shown rather than its result.
+  static void orientation(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawRect(const Rect.fromLTRB(2.6, 5.6, 9.2, 13.6), stroke)
+      ..drawPath(
+        Path()
+          ..moveTo(4.6, 4.2)
+          ..cubicTo(7.6, 1.2, 12.2, 2, 13.4, 5.6),
+        stroke,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(11, 5.4)
+          ..lineTo(13.6, 6.2)
+          ..lineTo(14.2, 3.4),
+        stroke,
+      );
+  }
+
+  /// A sheet measured across: a double-headed arrow inside it.
+  ///
+  /// Deliberately not two arrows head to tail — that is [swap], and swap means
+  /// exchange. One shaft with a head at each end is a measurement, which is
+  /// what fitting the width is.
+  ///
+  /// Inside the page, on the wide sheet [margins] uses. Run outside the sheet
+  /// the two shafts are under four pixels each and the glyph reads as a plus;
+  /// drawn inside a narrow one the heads close up against the shaft into a bar.
+  static void pageWidth(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawRect(const Rect.fromLTRB(2.6, 2.5, 13.4, 13.5), stroke)
+      ..drawLine(const Offset(4.4, 8), const Offset(11.6, 8), stroke)
+      ..drawPath(
+        Path()
+          ..moveTo(6.4, 6.1)
+          ..lineTo(4.4, 8)
+          ..lineTo(6.4, 9.9),
+        stroke,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(9.6, 6.1)
+          ..lineTo(11.6, 8)
+          ..lineTo(9.6, 9.9),
+        stroke,
+      );
+  }
+
+  /// A pennant with a notch cut out of its foot.
+  ///
+  /// The notch is what separates it from [flag], which is a pole with a banner
+  /// on the top half. A bookmark is the whole shape and hangs from the top of
+  /// the box; a flag is off to one side of a line. At fifteen pixels the two
+  /// silhouettes have nothing in common, which is the point of not drawing this
+  /// as a flag with a different tail.
+  static void bookmark(Canvas canvas, Paint stroke) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(4.5, 2.6)
+        ..lineTo(11.5, 2.6)
+        ..lineTo(11.5, 13.4)
+        ..lineTo(8, 10.1)
+        ..lineTo(4.5, 13.4)
+        ..close(),
+      stroke,
+    );
+  }
+
+  /// An omega, which is what Word's Symbol button shows.
+  ///
+  /// Deliberately not [sigma]: a capital sigma means *sum*, and it already
+  /// stands for AutoSum in this kit. A button that inserts an arbitrary
+  /// character cannot be the same picture as one that adds numbers up.
+  static void symbol(Canvas canvas, Paint stroke) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(3.4, 12.9)
+        ..lineTo(6.4, 12.9)
+        ..cubicTo(4.3, 11.5, 3.3, 9.8, 3.3, 8)
+        ..cubicTo(3.3, 5.2, 5.4, 3.1, 8, 3.1)
+        ..cubicTo(10.6, 3.1, 12.7, 5.2, 12.7, 8)
+        ..cubicTo(12.7, 9.8, 11.7, 11.5, 9.6, 12.9)
+        ..lineTo(12.6, 12.9),
+      stroke,
+    );
   }
 
   /// An A over a bar. The bar is where the current colour goes, so a caller can

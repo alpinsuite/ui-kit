@@ -9,6 +9,33 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Nine glyphs a word processor's ribbon needs** — `bookmark`, `header`,
+  `footer`, `pageNumber`, `symbol`, `margins`, `orientation`, `pageWidth` and
+  `splitWindow`. Each was standing in with the nearest existing mark, and two of
+  those stand-ins were saying the wrong thing outright: `sigma` for Symbol means
+  *sum*, and `swap` for Fit Width means *exchange*.
+
+  Every one was rendered at fifteen pixels, magnified with no filtering so the
+  real pixel grid could be counted, and put beside the glyph it replaces and
+  anything already in the kit it could be confused with. Four of the nine were
+  redrawn because of what that showed, and the reasons are in the source:
+
+  - `header` and `footer` are an exact mirror about the middle of the sheet,
+    and the band is filled, full-width and twice a stroke thick. Drawn at the
+    weight of the body lines they read as a page with three stripes on it
+    either way up, and the mirror was invisible. They keep a *narrow* sheet on
+    purpose — a band across a wide one is `splitWindow` with its splitter moved.
+  - `pageNumber` is a hash filling the grid, with no sheet behind it. A page
+    leaves about seven pixels of interior at working size, and a hash inside
+    that renders as a dark square; outside it, as a smear beside a box.
+  - `margins` is a filled text block on a *wide* sheet, inset equally on all
+    four sides. Word's dashed guide is not available at this size — a dash and
+    its gap come to about a pixel — and on a portrait sheet the block fuses with
+    the frame down both edges.
+  - `pageWidth` is one shaft with a head at each end, inside the same wide
+    sheet. Run outside the page the shafts are under four pixels and the glyph
+    reads as a plus.
+
 - **`SlateRibbon`, `SlateRibbonGroup` and `SlateRibbonButton`** — the command
   band a word processor is built around: a strip of tabs, and under the selected
   one a row of groups, each a cluster of large icon-above-label buttons with the
