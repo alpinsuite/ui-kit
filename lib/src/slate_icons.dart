@@ -428,6 +428,26 @@ abstract final class SlateIcons {
       );
   }
 
+  /// A diagonal arrow out of the corner: the mark on the control that opens a
+  /// ribbon group's full dialog.
+  ///
+  /// Drawn at about twelve pixels rather than fifteen, because it lives inside
+  /// a caption row, and three strokes is all that survives there. Word's own
+  /// launcher adds a corner bracket behind the arrow; at this size the bracket
+  /// runs into the arrow's tail and the pair reads as a squiggle, which is
+  /// worse than an arrow on its own says less.
+  static void dialogLauncher(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawLine(const Offset(4.6, 4.6), const Offset(11.4, 11.4), stroke)
+      ..drawPath(
+        Path()
+          ..moveTo(11.4, 6.8)
+          ..lineTo(11.4, 11.4)
+          ..lineTo(6.8, 11.4),
+        stroke,
+      );
+  }
+
   /// Four tiles: a thumbnail grid. Not `grid`, which is the 16-unit
   /// authoring grid every glyph is drawn against.
   static void tiles(Canvas canvas, Paint stroke) {

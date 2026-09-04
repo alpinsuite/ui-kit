@@ -7,6 +7,67 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`SlateRibbonSplitButton`** — Word's Paste: one ribbon cell, the glyph on top
+  runs the command and the name and chevron underneath open the alternatives.
+  Two targets in one cell, so the common case costs one click and never shows
+  the list.
+
+  **A sibling of `SlateRibbonButton`, not a mode on it.** A plain cell is one
+  hit region, one hover state and one focus stop; this is two of each, plus a
+  `MenuAnchor`, a `MenuController` and a focus node with a lifetime. Folded into
+  one widget, half the fields of the plain button become conditionally
+  meaningful and every cell in the band carries a menu anchor it never opens.
+  The kit drew the same line once already, between `SlateIconButton` and
+  `SlateSplitButton`.
+
+  **The split runs across the cell, not down it.** `SlateSplitButton` puts its
+  halves side by side because it is a wide, short control; a ribbon cell is a
+  glyph over a name, so a vertical seam would cut both of them in half. The
+  horizontal one falls exactly where the cell is already divided.
+
+  It keeps `SlateSplitButton`'s contract: only the half under the pointer
+  lights, `onPressed: null` disables the action alone (a paste command with an
+  empty clipboard still has alternatives worth reading), and an empty
+  `menuChildren` draws no chevron at all — the cell degrades to a single action
+  target covering the whole of itself, which is what the control is when it has
+  nothing to offer.
+
+- **A dialog launcher on `SlateRibbonGroup`** — the corner control Word puts on
+  Font, Paragraph and the rest, opening the group's full dialog. Pass a
+  `SlateRibbonLauncher`; present or absent is the object, enabled or disabled is
+  its `onPressed`. It is focusable, tooltipped and a real tab stop, and a
+  disabled one is drawn dimmed and is not a stop, as everywhere in this kit.
+
+  **It is laid over the group rather than into it.** A row of caption and
+  launcher shifts every captioned group left by half a launcher, and a band of
+  groups then stops reading along one line; padding the caption to make room
+  instead makes a short-captioned group wider the moment it gains one.
+  Positioned in a `Stack` it contributes nothing to the group's size and moves
+  the caption not at all — asserted against a group built both ways. The price
+  is that a caption long enough to reach the trailing edge runs under the
+  launcher rather than ellipsising short of it, which is Word's behaviour too.
+
+  **It is sixteen points square, which is under WCAG 2.2's 24x24 pointer
+  target** (2.5.8, level AA). There is no way to meet that here: the launcher
+  lives in the caption row, and growing it means growing `ribbonCaptionHeight`
+  and with it the whole band — moving every group in every ribbon, captioned or
+  not, for a control most groups do not have. Filling the row is the most target
+  there is to give. A caller who needs the criterion met puts the same command
+  in the group as a `SlateRibbonButton`, where there is room for it.
+
+- **`SlateIcons.dialogLauncher`** — the diagonal corner arrow the launcher
+  draws. Verified at the twelve pixels it is actually rendered at, magnified
+  with no filtering: Word's version puts a corner bracket behind the arrow, and
+  at this size the bracket runs into the arrow's tail and the pair reads as a
+  squiggle.
+
+- **Ribbon split and launcher metrics** — `ribbonSplitActionHeight`,
+  `ribbonSplitChevronSize` and `ribbonLauncherSize` on `SlateMetrics`, all
+  scaled by `scaled()`. The action half is one number rather than two that could
+  be set to disagree: the menu half is whatever is left of `ribbonButtonHeight`.
+
 ### Changed
 
 - **`SlateRibbon`'s tab strip is one tab stop, and the arrows move within it.**

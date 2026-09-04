@@ -31,6 +31,32 @@ Future<void> hover(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// How many tab stops the widget found by [finder] contributes.
+///
+/// Counted off the real focus manager rather than by looking for `Focus`
+/// widgets: `traversalDescendants` is exactly the set `Tab` walks, so a node
+/// that exists but is skipped or disabled is not counted — which is the
+/// difference the roving tab strip and every disabled control depend on.
+int focusStopsIn(WidgetTester tester, Finder finder) {
+  final Element root = tester.element(finder);
+  var stops = 0;
+  for (final node
+      in tester.binding.focusManager.rootScope.traversalDescendants) {
+    final BuildContext? context = node.context;
+    if (context == null) continue;
+    var inside = identical(context, root);
+    context.visitAncestorElements((Element ancestor) {
+      if (identical(ancestor, root)) {
+        inside = true;
+        return false;
+      }
+      return true;
+    });
+    if (inside) stops++;
+  }
+  return stops;
+}
+
 /// The decoration of the outermost [Container] a widget draws itself with.
 BoxDecoration decorationOf(WidgetTester tester, Finder widget) {
   final container = tester.widget<Container>(

@@ -24,6 +24,9 @@ class SlateMetrics {
     this.ribbonButtonHeight = 64,
     this.ribbonButtonMinWidth = 48,
     this.ribbonButtonMaxWidth = 96,
+    this.ribbonSplitActionHeight = 40,
+    this.ribbonSplitChevronSize = 10,
+    this.ribbonLauncherSize = 16,
     this.ribbonIconSize = 26,
     this.ribbonGroupGap = 6,
     this.ribbonCaptionHeight = 16,
@@ -101,6 +104,28 @@ class SlateMetrics {
   /// eye learns the shape of; one long label must not move the rest of it.
   final double ribbonButtonMaxWidth;
 
+  /// How much of a split ribbon command the action half takes.
+  ///
+  /// The rest of [ribbonButtonHeight] is the menu half, so the two are one
+  /// number rather than two that could be set to disagree. The split runs
+  /// *across* the cell because a ribbon cell is a glyph over a name: the glyph
+  /// is the action and the name carries the chevron. A split down the middle
+  /// would cut both of them in half.
+  final double ribbonSplitActionHeight;
+
+  /// The chevron beside a split command's label.
+  ///
+  /// Smaller than [iconSize]: it is a mark on a control rather than a control
+  /// of its own, and at the same size as the command's own glyph it competes
+  /// with it.
+  final double ribbonSplitChevronSize;
+
+  /// The corner control that opens a group's full dialog.
+  ///
+  /// Sized to fill [ribbonCaptionHeight], because that is the row it lives in
+  /// and there is nowhere else for it to go.
+  final double ribbonLauncherSize;
+
   /// The glyph on a [ribbonButtonHeight] button.
   ///
   /// Its own size rather than a multiple of [iconSize]: the two are answering
@@ -163,6 +188,9 @@ class SlateMetrics {
       ribbonButtonHeight: ribbonButtonHeight * factor,
       ribbonButtonMinWidth: ribbonButtonMinWidth * factor,
       ribbonButtonMaxWidth: ribbonButtonMaxWidth * factor,
+      ribbonSplitActionHeight: ribbonSplitActionHeight * factor,
+      ribbonSplitChevronSize: ribbonSplitChevronSize * factor,
+      ribbonLauncherSize: ribbonLauncherSize * factor,
       ribbonIconSize: ribbonIconSize * factor,
       ribbonGroupGap: ribbonGroupGap * factor,
       ribbonCaptionHeight: ribbonCaptionHeight * factor,

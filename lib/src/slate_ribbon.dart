@@ -7,8 +7,34 @@ import 'package:flutter/services.dart'
 
 import 'slate_controls.dart';
 import 'slate_focus.dart';
+import 'slate_icons.dart';
 import 'slate_scrollbar.dart';
 import 'slate_theme.dart';
+
+/// The corner control that opens a group's full dialog.
+///
+/// Word puts one at the bottom-right of Font, Paragraph and several other
+/// groups: the band shows the commands worth a click, and the launcher is the
+/// way to everything else. Present or absent is the object; enabled or disabled
+/// is [onPressed], as everywhere in this kit.
+///
+/// The glyph is not a parameter. A launcher is a convention rather than a
+/// command, and a group whose corner mark differs from its neighbours' reads as
+/// something else entirely.
+@immutable
+class SlateRibbonLauncher {
+  const SlateRibbonLauncher({required this.tooltip, required this.onPressed});
+
+  /// Required, not optional. The control is a glyph with no name on the
+  /// surface, so without this it is unusable with a screen reader and a guess
+  /// with one.
+  final String tooltip;
+
+  /// Null disables it. A dialog that cannot be opened yet is a real state, and
+  /// hiding the launcher instead moves the caption of a group between two
+  /// openings of the same document.
+  final VoidCallback? onPressed;
+}
 
 /// A cluster of related commands, captioned underneath.
 ///
@@ -26,6 +52,7 @@ class SlateRibbonGroup extends StatelessWidget {
   const SlateRibbonGroup({
     required this.caption,
     required this.children,
+    this.launcher,
     this.trailingRule = true,
     super.key,
   });
@@ -37,6 +64,13 @@ class SlateRibbonGroup extends StatelessWidget {
   /// group is free to hold a select, a field or a column of small controls —
   /// which is most of what makes a ribbon denser than a toolbar.
   final List<Widget> children;
+
+  /// The corner control that opens this group's full dialog, if it has one.
+  ///
+  /// Drawn at the trailing end of the caption row, which is the only space a
+  /// group has spare. It costs the group no height and moves the caption not at
+  /// all -- see the caption row in [build].
+  final SlateRibbonLauncher? launcher;
 
   /// Whether to draw the hairline after this group.
   ///
@@ -61,30 +95,74 @@ class SlateRibbonGroup extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: metrics.ribbonGroupGap,
-            vertical: metrics.gap / 2,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                height: content,
-                child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        // **The launcher is laid over the group, not into it.** A row of
+        // [caption, launcher] shifts every captioned group left by half a
+        // launcher, and a band of groups then stops reading along one line;
+        // padding the caption to make room instead makes a short-captioned
+        // group wider the moment it gains a launcher. Positioned in a Stack it
+        // contributes nothing to the group's size and moves the caption not at
+        // all -- which the tests assert against a group built both ways.
+        //
+        // The caption is then held clear of it by a symmetric inset -- see
+        // the caption row below.
+        Stack(
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: metrics.ribbonGroupGap,
+                vertical: metrics.gap / 2,
               ),
-              SizedBox(
-                height: metrics.ribbonCaptionHeight,
-                child: Text(
-                  caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: theme.sectionStyle,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    height: content,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: children,
+                    ),
+                  ),
+                  SizedBox(
+                    height: metrics.ribbonCaptionHeight,
+                    // Inset on **both** sides by exactly the launcher's width,
+                    // so the caption stops where the launcher starts and its
+                    // centre stays the group's centre. Insetting only the
+                    // trailing side would clear the launcher and push every
+                    // caption off centre, which is the thing the Stack above
+                    // exists to avoid.
+                    //
+                    // A group whose caption is wider than its commands does get
+                    // wider when it gains a launcher, and should: it now has to
+                    // hold both. A group whose commands are the wider -- which
+                    // is nearly all of them -- does not change size at all.
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: launcher == null
+                            ? 0
+                            : metrics.ribbonLauncherSize,
+                      ),
+                      child: Text(
+                        caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.sectionStyle,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            if (launcher case final launcher?)
+              Positioned(
+                // Inset by the group's own padding, so the launcher lands at
+                // the trailing end of the caption row rather than against the
+                // hairline. It is exactly as tall as that row.
+                right: metrics.ribbonGroupGap,
+                bottom: metrics.gap / 2,
+                child: _Launcher(launcher: launcher),
+              ),
+          ],
         ),
         // The hairline carries its own height. A vertical separator is a
         // Container with a width and no height, and a Container with neither a
@@ -96,6 +174,82 @@ class SlateRibbonGroup extends StatelessWidget {
             child: SlateSeparator(vertical: true, inset: metrics.gap / 2),
           ),
       ],
+    );
+  }
+}
+
+/// The launcher itself: a hit target the height of the caption row.
+///
+/// **It is as big as the row it lives in and no bigger.** Sixteen points square
+/// is under WCAG 2.2's 24x24 pointer target (2.5.8, level AA), and there is no
+/// way to meet that here without growing [SlateMetrics.ribbonCaptionHeight] and
+/// with it the whole band — which moves every group in every ribbon, captioned
+/// or not, for a control most groups do not have. Filling the row is the most
+/// target there is to give. A caller who needs the criterion met puts the same
+/// command in the group as a [SlateRibbonButton], where there is room for it.
+class _Launcher extends StatefulWidget {
+  const _Launcher({required this.launcher});
+
+  final SlateRibbonLauncher launcher;
+
+  @override
+  State<_Launcher> createState() => _LauncherState();
+}
+
+class _LauncherState extends State<_Launcher> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.slate;
+    final palette = theme.palette;
+    final metrics = theme.metrics;
+    final onPressed = widget.launcher.onPressed;
+    final enabled = onPressed != null;
+
+    return Tooltip(
+      message: widget.launcher.tooltip,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: SlateFocusable(
+          onPressed: onPressed,
+          borderRadius: BorderRadius.circular(metrics.radius),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onPressed,
+            child: Semantics(
+              label: widget.launcher.tooltip,
+              button: true,
+              enabled: enabled,
+              child: Container(
+                width: metrics.ribbonLauncherSize,
+                height: metrics.ribbonLauncherSize,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _hover && enabled
+                      ? palette.hover
+                      : const Color(0x00000000),
+                  borderRadius: BorderRadius.circular(metrics.radius),
+                ),
+                child: SlateIcon(
+                  SlateIcons.dialogLauncher,
+                  // Inset from the box by half a gap, which is the room a
+                  // hover shape needs to read as a shape rather than as a
+                  // rectangle drawn round the glyph.
+                  size: metrics.ribbonLauncherSize - metrics.gap / 2,
+                  color: !enabled
+                      ? palette.inkDim.withValues(alpha: 0.4)
+                      : _hover
+                      ? palette.ink
+                      : palette.inkDim,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

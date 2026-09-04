@@ -438,11 +438,29 @@ class _GalleryState extends State<_Gallery> {
                 SlateRibbonGroup(
                   caption: 'Clipboard',
                   children: <Widget>[
-                    SlateRibbonButton(
+                    // The split cell: the glyph pastes, the name and chevron
+                    // underneath open the alternatives. Worth hovering -- only
+                    // the half under the pointer lights.
+                    SlateRibbonSplitButton(
                       icon: SlateIcons.paste,
                       label: 'Paste',
                       tooltip: 'Paste (Ctrl+V)',
+                      menuTooltip: 'Paste options',
                       onPressed: () => _ran('Paste'),
+                      menuChildren: <Widget>[
+                        SlateMenuItem(
+                          label: 'Paste',
+                          onPressed: () => _ran('Paste'),
+                        ),
+                        SlateMenuItem(
+                          label: 'Paste Special...',
+                          onPressed: () => _ran('Paste Special'),
+                        ),
+                        SlateMenuItem(
+                          label: 'Keep Text Only',
+                          onPressed: () => _ran('Keep Text Only'),
+                        ),
+                      ],
                     ),
                     SlateRibbonButton(
                       icon: SlateIcons.cut,
@@ -459,6 +477,13 @@ class _GalleryState extends State<_Gallery> {
                 ),
                 SlateRibbonGroup(
                   caption: 'Font',
+                  // The corner control Word puts on Font, Paragraph and the
+                  // rest: the band shows the commands worth a click, and this
+                  // is the way to everything else.
+                  launcher: SlateRibbonLauncher(
+                    tooltip: 'Font options',
+                    onPressed: () => _ran('Font options'),
+                  ),
                   children: <Widget>[
                     SlateRibbonButton(
                       icon: SlateIcons.bold,
@@ -481,6 +506,14 @@ class _GalleryState extends State<_Gallery> {
                 ),
                 SlateRibbonGroup(
                   caption: 'Paragraph',
+                  // Disabled, to show the state: it is still drawn and still
+                  // named, because a dialog that cannot be opened yet is a real
+                  // state and hiding the launcher teaches the reader it does
+                  // not exist.
+                  launcher: const SlateRibbonLauncher(
+                    tooltip: 'Paragraph options',
+                    onPressed: null,
+                  ),
                   children: <Widget>[
                     SlateRibbonButton(
                       icon: SlateIcons.alignLeft,
@@ -965,6 +998,7 @@ class _GalleryState extends State<_Gallery> {
       'zoomOut': SlateIcons.zoomOut,
       'sidebar': SlateIcons.sidebar,
       'splitWindow': SlateIcons.splitWindow,
+      'dialogLauncher': SlateIcons.dialogLauncher,
       'tiles': SlateIcons.tiles,
       'list': SlateIcons.list,
       'rotateRight': SlateIcons.rotateRight,

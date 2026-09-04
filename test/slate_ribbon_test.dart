@@ -244,6 +244,210 @@ void main() {
       );
     });
 
+    group('the dialog launcher', () {
+      Widget group({SlateRibbonLauncher? launcher, String caption = 'Font'}) =>
+          SlateRibbonGroup(
+            caption: caption,
+            launcher: launcher,
+            children: <Widget>[
+              SlateRibbonButton(
+                icon: SlateIcons.bold,
+                label: 'Bold',
+                onPressed: () {},
+              ),
+              SlateRibbonButton(
+                icon: SlateIcons.italic,
+                label: 'Italic',
+                onPressed: () {},
+              ),
+            ],
+          );
+
+      SlateRibbonLauncher live() =>
+          SlateRibbonLauncher(tooltip: 'Font options', onPressed: () {});
+
+      testWidgets('is absent unless the group is given one', (tester) async {
+        await tester.pumpWidget(wrap(group()));
+
+        expect(find.byTooltip('Font options'), findsNothing);
+        // The commands' own glyphs and nothing else.
+        expect(find.byType(SlateIcon), findsNWidgets(2));
+      });
+
+      testWidgets('fires when pressed', (tester) async {
+        var opened = 0;
+        await tester.pumpWidget(
+          wrap(
+            group(
+              launcher: SlateRibbonLauncher(
+                tooltip: 'Font options',
+                onPressed: () => opened++,
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byTooltip('Font options'));
+        await tester.pump();
+        expect(opened, 1);
+      });
+
+      testWidgets('is a focus stop, and a disabled one is not', (tester) async {
+        // A launcher is a band control, and band controls are a stop each --
+        // unlike the tab strip above them, which is one stop with the arrows
+        // moving inside it.
+        // Two commands, so two stops before the launcher is added at all.
+        await tester.pumpWidget(wrap(group()));
+        expect(focusStopsIn(tester, find.byType(SlateRibbonGroup)), 2);
+
+        await tester.pumpWidget(wrap(group(launcher: live())));
+        expect(
+          focusStopsIn(tester, find.byType(SlateRibbonGroup)),
+          3,
+          reason: 'the launcher was not reachable by keyboard',
+        );
+
+        await tester.pumpWidget(
+          wrap(
+            group(
+              launcher: const SlateRibbonLauncher(
+                tooltip: 'Font options',
+                onPressed: null,
+              ),
+            ),
+          ),
+        );
+        expect(
+          focusStopsIn(tester, find.byType(SlateRibbonGroup)),
+          2,
+          reason: 'a disabled launcher was still a tab stop',
+        );
+      });
+
+      testWidgets('null disables it without firing', (tester) async {
+        await tester.pumpWidget(
+          wrap(
+            group(
+              launcher: const SlateRibbonLauncher(
+                tooltip: 'Font options',
+                onPressed: null,
+              ),
+            ),
+          ),
+        );
+
+        // Still drawn, and still named: a dialog that cannot be opened yet is a
+        // real state, and hiding the launcher instead moves the caption of a
+        // group between two openings of the same document.
+        expect(find.byTooltip('Font options'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Font options'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a disabled launcher is drawn dimmed', (tester) async {
+        await tester.pumpWidget(
+          wrap(
+            group(
+              launcher: const SlateRibbonLauncher(
+                tooltip: 'Font options',
+                onPressed: null,
+              ),
+            ),
+          ),
+        );
+
+        final glyph = tester.widget<SlateIcon>(find.byType(SlateIcon).last);
+        expect(glyph.color, SlatePalette.dark.inkDim.withValues(alpha: 0.4));
+      });
+
+      testWidgets('does not move the caption or change the height', (
+        tester,
+      ) async {
+        // The finding this exists for. A row of [caption, launcher] shifts
+        // every captioned group left by half a launcher, so a band of them
+        // stops reading along one line.
+        await tester.pumpWidget(wrap(group()));
+        final bare = tester.getRect(find.byType(SlateRibbonGroup));
+        final bareCaption = tester.getCenter(find.text('Font')).dx - bare.left;
+
+        for (final launcher in <SlateRibbonLauncher>[
+          SlateRibbonLauncher(tooltip: 'Font options', onPressed: () {}),
+          const SlateRibbonLauncher(tooltip: 'Font options', onPressed: null),
+        ]) {
+          await tester.pumpWidget(wrap(group(launcher: launcher)));
+          final withOne = tester.getRect(find.byType(SlateRibbonGroup));
+
+          expect(withOne.size, bare.size);
+          expect(
+            tester.getCenter(find.text('Font')).dx - withOne.left,
+            bareCaption,
+          );
+        }
+      });
+
+      testWidgets('sits in the caption row at the trailing end', (
+        tester,
+      ) async {
+        await tester.pumpWidget(wrap(group(launcher: live())));
+
+        final box = tester.getRect(find.byTooltip('Font options'));
+        final caption = tester.getRect(find.text('Font'));
+        final command = tester.getRect(find.text('Bold'));
+
+        expect(box.center.dx, greaterThan(caption.center.dx));
+        expect(box.top, greaterThan(command.bottom));
+        // Inside the row it was given, not spilling out of it.
+        expect(
+          box.height,
+          lessThanOrEqualTo(const SlateMetrics().ribbonCaptionHeight),
+        );
+      });
+
+      testWidgets('the caption never runs under it, however long it is', (
+        tester,
+      ) async {
+        // The regression this exists for, and it took a render to see: with the
+        // launcher simply laid over the group, a caption wider than the
+        // commands was sized by nothing but itself, so the launcher landed on
+        // top of its last few characters.
+        for (final caption in <String>['Font', 'Paragraph and spacing']) {
+          await tester.pumpWidget(
+            wrap(group(launcher: live(), caption: caption)),
+          );
+
+          final box = tester.getRect(find.byTooltip('Font options'));
+          final text = tester.getRect(find.text(caption));
+          expect(
+            text.right,
+            lessThanOrEqualTo(box.left),
+            reason: 'the caption "\$caption" ran under the launcher',
+          );
+        }
+      });
+
+      testWidgets('a caption wider than the commands is given the room', (
+        tester,
+      ) async {
+        // It has to be: the group now holds both. The groups that do not need
+        // it -- nearly all of them, since the commands are usually wider -- do
+        // not change size, which the test above this one pins.
+        const caption = 'Paragraph and spacing';
+        await tester.pumpWidget(wrap(group(caption: caption)));
+        final bare = tester.getSize(find.byType(SlateRibbonGroup)).width;
+
+        await tester.pumpWidget(
+          wrap(group(launcher: live(), caption: caption)),
+        );
+
+        expect(
+          tester.getSize(find.byType(SlateRibbonGroup)).width,
+          greaterThan(bare),
+        );
+      });
+    });
+
     testWidgets('carries a hairline on its trailing edge', (tester) async {
       await tester.pumpWidget(
         wrap(const SlateRibbonGroup(caption: 'Empty', children: <Widget>[])),

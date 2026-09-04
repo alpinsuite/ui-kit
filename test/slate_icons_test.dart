@@ -40,6 +40,7 @@ const Map<String, SlateIconDraw> _glyphs = <String, SlateIconDraw>{
   'zoomOut': SlateIcons.zoomOut,
   'sidebar': SlateIcons.sidebar,
   'splitWindow': SlateIcons.splitWindow,
+  'dialogLauncher': SlateIcons.dialogLauncher,
   'tiles': SlateIcons.tiles,
   'list': SlateIcons.list,
   'rotateRight': SlateIcons.rotateRight,

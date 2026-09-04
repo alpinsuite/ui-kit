@@ -33,6 +33,18 @@ void main() {
         big.ribbonButtonMaxWidth,
         SlateMetrics.standard.ribbonButtonMaxWidth * 2,
       );
+      expect(
+        big.ribbonSplitActionHeight,
+        SlateMetrics.standard.ribbonSplitActionHeight * 2,
+      );
+      expect(
+        big.ribbonSplitChevronSize,
+        SlateMetrics.standard.ribbonSplitChevronSize * 2,
+      );
+      expect(
+        big.ribbonLauncherSize,
+        SlateMetrics.standard.ribbonLauncherSize * 2,
+      );
       expect(big.ribbonIconSize, SlateMetrics.standard.ribbonIconSize * 2);
       expect(big.ribbonGroupGap, SlateMetrics.standard.ribbonGroupGap * 2);
       expect(
@@ -97,6 +109,30 @@ void main() {
       expect(
         metrics.ribbonButtonHeight + metrics.ribbonCaptionHeight + metrics.gap,
         lessThanOrEqualTo(metrics.ribbonHeight),
+      );
+    });
+
+    test('a split ribbon command has two halves', () {
+      // The menu half is the remainder, so an action half as tall as the cell
+      // leaves nowhere for the label and the chevron to go.
+      const metrics = SlateMetrics.standard;
+      expect(
+        metrics.ribbonSplitActionHeight,
+        lessThan(metrics.ribbonButtonHeight),
+      );
+      expect(
+        metrics.ribbonButtonHeight - metrics.ribbonSplitActionHeight,
+        greaterThanOrEqualTo(metrics.smallFontSize),
+      );
+    });
+
+    test('a dialog launcher fits the caption row it lives in', () {
+      // There is nowhere else to put it. Growing it past the caption row means
+      // growing the band, which moves every group in every ribbon.
+      const metrics = SlateMetrics.standard;
+      expect(
+        metrics.ribbonLauncherSize,
+        lessThanOrEqualTo(metrics.ribbonCaptionHeight),
       );
     });
 
