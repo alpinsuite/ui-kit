@@ -1039,6 +1039,7 @@ class _GalleryState extends State<_Gallery> {
       'alignJustify': SlateIcons.alignJustify,
       'table': SlateIcons.table,
       'image': SlateIcons.image,
+      'caption': SlateIcons.caption,
       'pageBreak': SlateIcons.pageBreak,
       'header': SlateIcons.header,
       'footer': SlateIcons.footer,

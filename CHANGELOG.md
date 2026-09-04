@@ -9,6 +9,30 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateIcons.caption`** — an object with a named line under it, for Word's
+  Insert ▸ Caption. It replaces `stepBadge`, which is `paint`'s glyph for the
+  numeral that tool stamps on a screenshot and says *a number*; what a caption
+  means is that the object has a **label** attached, and the number in it looks
+  after itself.
+
+  **The object is filled, not framed, and that is the whole design.** Word draws
+  an outlined picture frame with a bar beneath, and that was the first thing
+  tried and the thing the sheet killed: at fifteen pixels `image`'s sun and
+  mountains are only a few marks inside a light frame, so an outlined frame with
+  nothing in it is `image` with its contents removed. A solid slab against a
+  light frame with specks in it is a difference that survives at that size; an
+  empty frame against a nearly empty one is not. The two were rendered adjacent
+  at fifteen pixels before and after the change.
+
+  Two rules under it rather than one, the second short, because that is a
+  paragraph and a paragraph under a thing is a caption. And the gap does the
+  rest: with the first rule two units below the slab the two merge into one mass
+  with a thick base, and at nearly three they separate.
+
+  Also killed by the sheet: a single short centred rule, and an outlined frame
+  with a solid strip beneath — both read as a screen on a pedestal, which is to
+  say as `monitor`.
+
 - **`SlateIcons.crossReference`** — an arrow going *into* a page, through a
   break in its edge. It replaces `arrowRight` as the stand-in, and `arrowRight`
   was saying the wrong thing: a bare arrow means "next", not "a reference to

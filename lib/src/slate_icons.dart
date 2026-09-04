@@ -1218,6 +1218,40 @@ abstract final class SlateIcons {
       );
   }
 
+  /// An object with a named line under it: the caption on a figure.
+  ///
+  /// **The object is filled, not framed, and that is what keeps it off
+  /// [image].** Drawn as an outlined frame — which is Word's shape and the
+  /// first thing tried — it is [image] with the sun and the mountains taken
+  /// out, and at fifteen pixels [image]'s interior is only a few marks anyway.
+  /// A solid slab against a light frame with specks in it is a difference that
+  /// survives; an empty frame against a nearly empty frame is not.
+  ///
+  /// Two rules rather than one, the second short: that is a paragraph, and a
+  /// paragraph under a thing is a caption. One rule reads as a rule, and a
+  /// single short centred one reads as a pedestal — which is how the outlined
+  /// versions came out looking like `monitor`.
+  ///
+  /// **The gap does the rest of the work.** With the first rule two units under
+  /// the slab the two merge into one mass with a thick base; at nearly three
+  /// they separate and the caption reads as something attached to the object
+  /// rather than part of it.
+  ///
+  /// Not `stepBadge`, which is `paint`'s numeral stamp and says *a number*.
+  /// What a caption is for is that the object has a label; the number in it
+  /// keeps itself.
+  static void caption(Canvas canvas, Paint stroke) {
+    canvas
+      ..drawRect(
+        const Rect.fromLTRB(2.6, 2.6, 13.4, 8.4),
+        Paint()
+          ..color = stroke.color
+          ..isAntiAlias = true,
+      )
+      ..drawLine(const Offset(2.6, 11.2), const Offset(13.4, 11.2), stroke)
+      ..drawLine(const Offset(2.6, 13.4), const Offset(8.6, 13.4), stroke);
+  }
+
   /// Text, air, a dashed rule, air, then text.
   ///
   /// The air matters: with the rows evenly spaced the dashed line reads as one

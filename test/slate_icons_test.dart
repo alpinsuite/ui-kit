@@ -86,6 +86,7 @@ const Map<String, SlateIconDraw> _glyphs = <String, SlateIconDraw>{
   'alignJustify': SlateIcons.alignJustify,
   'table': SlateIcons.table,
   'image': SlateIcons.image,
+  'caption': SlateIcons.caption,
   'pageBreak': SlateIcons.pageBreak,
   'header': SlateIcons.header,
   'footer': SlateIcons.footer,
