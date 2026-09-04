@@ -9,6 +9,60 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateRibbon`, `SlateRibbonGroup` and `SlateRibbonButton`** — the command
+  band a word processor is built around: a strip of tabs, and under the selected
+  one a row of groups, each a cluster of large icon-above-label buttons with the
+  set's name captioned beneath.
+
+  The shape exists because a toolbar and a ribbon answer different questions. A
+  toolbar hides every command behind a glyph and a hover, which is right for the
+  dozen somebody uses hourly and wrong for the hundred they use monthly; a
+  ribbon pays width for the name so a command can be found by *reading* rather
+  than by remembering where it was. `SlateRibbonButton` is therefore a large
+  cell in a horizontal band — a relative of `SlateActivityBar`'s labelled
+  destination, deliberately not the same widget, because a rail item is a square
+  sized by `activityBarWidth` and this one is sized by `ribbonButtonHeight`.
+
+  The tab strip is a **sibling of `SlateTabStrip`, not a variant of it**. A
+  document tab closes, goes modified, and turns italic while it is a preview,
+  and it counts double clicks so it can be pinned — which costs every single
+  click the double-tap timeout before it resolves. A command tab has nothing to
+  close and nothing to pin: bolting those semantics onto a command surface would
+  buy a shared widget at the price of a delay on every tab change and four
+  parameters that must always be off.
+
+  A band sits *inside* the window, so it is drawn flat — the chrome and panel
+  roles with a hairline under them and no shadow, which is the vocabulary of the
+  other in-window bars. The shadow vocabulary stays with the things that float
+  over a window. A group carries its own trailing hairline, so one composed
+  outside a band still arrives with it.
+
+  Both the strip and the band **scroll sideways, with a mouse**, rather than
+  dropping a tab or a group off the edge of a narrow window. That takes undoing
+  two Flutter defaults, neither of which announces itself: a `ScrollBehavior`
+  omits the mouse from its drag devices on every desktop platform, and a
+  horizontal `Scrollable` reads only the horizontal component of a scroll and
+  ignores the vertical one. Left alone, the two together make a group past the
+  edge unreachable with a mouse at all — which on a command surface means the
+  command does not exist. Click-drag and a plain vertical wheel both work, and
+  the band carries a `SlateScrollbar` laid *over* it rather than under it, so
+  the bar never shortens the height every group is measured against.
+
+  No separate toggle widget: a command currently in effect sets `selected`, as
+  `SlateIconButton` already does.
+
+- **Ribbon metrics** — `ribbonHeight`, `ribbonButtonHeight`,
+  `ribbonButtonMinWidth`, `ribbonButtonMaxWidth`, `ribbonIconSize`,
+  `ribbonGroupGap` and `ribbonCaptionHeight` on `SlateMetrics`, all scaled by
+  `scaled()`. A command is as wide as its own label between those two bounds:
+  wide enough that a one-word command is not a sliver, narrow enough that a
+  verbose one wraps and ellipsises instead of moving the rest of the band. `ribbonHeight` is the band under the tab strip, not including it,
+  because the strip is a strip of tabs like any other while the band is the
+  thing a group has to fill. `ribbonIconSize` is its own number rather than a
+  multiple of `iconSize`: how big a glyph is inside a twenty-pixel control and
+  how big it is when it is the thing being aimed at are different questions.
+  Nothing that already shipped moved.
+
 - **`SlateRadioGroup`** — mutually exclusive choices with none of them hidden.
   A `SlateSelect` shows one option and puts the rest behind a click, which is
   right for a long list where the current value is the interesting part, and

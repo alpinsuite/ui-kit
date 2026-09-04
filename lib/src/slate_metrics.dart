@@ -20,6 +20,13 @@ class SlateMetrics {
     this.windowBarHeight = 36,
     this.activityBarWidth = 48,
     this.tabHeight = 32,
+    this.ribbonHeight = 92,
+    this.ribbonButtonHeight = 64,
+    this.ribbonButtonMinWidth = 48,
+    this.ribbonButtonMaxWidth = 96,
+    this.ribbonIconSize = 26,
+    this.ribbonGroupGap = 6,
+    this.ribbonCaptionHeight = 16,
     this.splitterHitExtent = 7,
     this.scrollbarThickness = 11,
     this.fontSize = 13,
@@ -67,6 +74,50 @@ class SlateMetrics {
   /// button, and it is a target the user aims at rather than reads.
   final double tabHeight;
 
+  /// The ribbon's body: the pane under its tab strip, not the whole band.
+  ///
+  /// The band is this plus [tabHeight], and the two are separate because the
+  /// strip is a strip of tabs like any other while the body is the thing whose
+  /// height a group has to fill.
+  final double ribbonHeight;
+
+  /// A large ribbon command: a glyph with its name under it.
+  ///
+  /// Nearly three times [controlHeight], which is the point. A ribbon buys the
+  /// name of every command with vertical space, and a band that shaves the
+  /// height back is a toolbar with captions.
+  final double ribbonButtonHeight;
+
+  /// The narrowest a ribbon command is drawn.
+  ///
+  /// A group is a row of cells of comparable width, and a one-word command
+  /// sized to its own label is a sliver between two wide neighbours.
+  final double ribbonButtonMinWidth;
+
+  /// The widest.
+  ///
+  /// A verbose command wraps to a second line and then ellipsises rather than
+  /// pushing everything beside it across the band. The band is a fixed grid the
+  /// eye learns the shape of; one long label must not move the rest of it.
+  final double ribbonButtonMaxWidth;
+
+  /// The glyph on a [ribbonButtonHeight] button.
+  ///
+  /// Its own size rather than a multiple of [iconSize]: the two are answering
+  /// different questions — how big a glyph is inside a twenty-pixel control,
+  /// and how big one is when it is the thing being aimed at.
+  final double ribbonIconSize;
+
+  /// Space at each side of a group, inside its hairline.
+  final double ribbonGroupGap;
+
+  /// The caption under a group.
+  ///
+  /// Sized to hold [smallFontSize] at the theme's line height, so the caption
+  /// row is the same height whether the group is captioned in one word or
+  /// three.
+  final double ribbonCaptionHeight;
+
   /// How wide a split divider is to the *pointer*.
   ///
   /// The divider is drawn as a hairline, because a visible bar between two
@@ -108,6 +159,13 @@ class SlateMetrics {
       windowBarHeight: windowBarHeight * factor,
       activityBarWidth: activityBarWidth * factor,
       tabHeight: tabHeight * factor,
+      ribbonHeight: ribbonHeight * factor,
+      ribbonButtonHeight: ribbonButtonHeight * factor,
+      ribbonButtonMinWidth: ribbonButtonMinWidth * factor,
+      ribbonButtonMaxWidth: ribbonButtonMaxWidth * factor,
+      ribbonIconSize: ribbonIconSize * factor,
+      ribbonGroupGap: ribbonGroupGap * factor,
+      ribbonCaptionHeight: ribbonCaptionHeight * factor,
       // Deliberately not scaled: these are pointer targets, and a pointer does
       // not get smaller because the interface is dense.
       splitterHitExtent: splitterHitExtent,

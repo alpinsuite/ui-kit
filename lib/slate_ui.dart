@@ -34,6 +34,8 @@ export 'src/slate_palette.dart';
 export 'src/slate_panel.dart';
 export 'src/slate_popover.dart';
 export 'src/slate_radio.dart';
+export 'src/slate_ribbon.dart';
+export 'src/slate_ribbon_button.dart';
 export 'src/slate_scrollbar.dart';
 export 'src/slate_select.dart';
 export 'src/slate_split_button.dart';
