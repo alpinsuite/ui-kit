@@ -7,6 +7,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-02
+
 ### Fixed
 
 - **The split view's divider lagged behind the mouse.** Each drag movement was
