@@ -7,6 +7,16 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The split view's divider lagged behind the mouse.** Each drag movement was
+  added to the extent the divider had at the last frame, and a mouse reports
+  several movements between two frames, so only the last of them counted. The
+  drag is now followed from where it started, in both the held and the
+  controlled mode. A pointer that overshoots a minimum extent now has to come
+  back to the bar before the bar moves again, and a cancelled drag lets go of
+  the divider.
+
 ## [0.10.0] - 2026-09-20
 
 ### Changed

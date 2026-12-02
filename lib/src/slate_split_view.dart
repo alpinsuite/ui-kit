@@ -61,6 +61,14 @@ class _SlateSplitViewState extends State<SlateSplitView> {
   bool _hover = false;
   bool _dragging = false;
 
+  /// Where the pointer has taken the divider, in pixels, from the drag's start.
+  /// Held here rather than read back from the last build: pointer events
+  /// arrive more often than frames, and an event that starts from the extent of
+  /// the last build throws away every delta since. It is not clamped, so after
+  /// the pointer overshoots a minimum the bar waits for it to come back, as a
+  /// native splitter does.
+  double _dragExtent = 0;
+
   double get _effective => widget.fraction ?? _fraction;
 
   @override
@@ -90,9 +98,17 @@ class _SlateSplitViewState extends State<SlateSplitView> {
         final minStart = widget.minStartExtent.clamp(0.0, maxStart);
         final startExtent = (_effective * available).clamp(minStart, maxStart);
 
+        void startDrag() {
+          _dragExtent = startExtent;
+          setState(() => _dragging = true);
+        }
+
+        void endDrag() => setState(() => _dragging = false);
+
         void applyDelta(double delta) {
           if (available <= 0) return;
-          final next = ((startExtent + delta) / available).clamp(
+          _dragExtent += delta;
+          final next = (_dragExtent / available).clamp(
             minStart / available,
             maxStart / available,
           );
@@ -108,21 +124,15 @@ class _SlateSplitViewState extends State<SlateSplitView> {
           onExit: (_) => setState(() => _hover = false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: horizontal
-                ? (_) => setState(() => _dragging = true)
-                : null,
-            onHorizontalDragEnd: horizontal
-                ? (_) => setState(() => _dragging = false)
-                : null,
+            onHorizontalDragStart: horizontal ? (_) => startDrag() : null,
+            onHorizontalDragEnd: horizontal ? (_) => endDrag() : null,
+            onHorizontalDragCancel: horizontal ? endDrag : null,
             onHorizontalDragUpdate: horizontal
                 ? (details) => applyDelta(details.delta.dx)
                 : null,
-            onVerticalDragStart: horizontal
-                ? null
-                : (_) => setState(() => _dragging = true),
-            onVerticalDragEnd: horizontal
-                ? null
-                : (_) => setState(() => _dragging = false),
+            onVerticalDragStart: horizontal ? null : (_) => startDrag(),
+            onVerticalDragEnd: horizontal ? null : (_) => endDrag(),
+            onVerticalDragCancel: horizontal ? null : endDrag,
             onVerticalDragUpdate: horizontal
                 ? null
                 : (details) => applyDelta(details.delta.dy),

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
@@ -36,10 +37,6 @@ Widget split({
 const double hit = 7; // SlateMetrics.splitterHitExtent
 const double available = 800 - hit;
 
-/// `tester.drag` swallows this much reaching the recognizer's threshold before
-/// any of the movement reaches the widget.
-const double slop = kDragSlopDefault;
-
 Finder dividerOf() => find.descendant(
   of: find.byType(SlateSplitView),
   matching: find.byType(GestureDetector),
@@ -59,9 +56,11 @@ void main() {
     await tester.drag(dividerOf(), const Offset(120, 0));
     await tester.pumpAndSettle();
 
+    // The bar goes as far as the pointer: the movement that crosses the slop
+    // is a delta like any other, and no longer lost between two frames.
     expect(
       tester.getSize(find.byKey(startKey)).width,
-      closeTo(0.25 * available + 120 - slop, 0.01),
+      closeTo(0.25 * available + 120, 0.01),
     );
   });
 
@@ -109,8 +108,6 @@ void main() {
     // A caller that persists the layout wants to debounce, which needs more
     // than one value.
     expect(reported.length, greaterThan(1));
-    // A hand-driven gesture reports every pixel; only `tester.drag` swallows a
-    // slop, which is why this expectation has none.
     expect(reported.last, closeTo((0.25 * available + 80) / available, 0.01));
   });
 
@@ -159,5 +156,118 @@ void main() {
     );
     // The second pane is the one the user came to look at, so the first gives.
     expect(tester.getSize(find.byKey(startKey)).width, lessThan(200));
+  });
+
+  group('a drag at mouse pace', () {
+    // A mouse sends several moves between two frames. Each one has to count:
+    // the bar follows the pointer, not the last move of every frame.
+    double extentOf(WidgetTester tester, Axis axis) {
+      final size = tester.getSize(find.byKey(startKey));
+      return axis == Axis.horizontal ? size.width : size.height;
+    }
+
+    Offset along(Axis axis, double d) =>
+        axis == Axis.horizontal ? Offset(d, 0) : Offset(0, d);
+
+    Future<TestGesture> grab(WidgetTester tester, Axis axis) async {
+      final g = await tester.startGesture(
+        tester.getCenter(dividerOf()),
+        kind: PointerDeviceKind.mouse,
+      );
+      // Past the slop, so what follows is measured from a settled start.
+      await g.moveBy(along(axis, 30));
+      await tester.pump();
+      return g;
+    }
+
+    for (final axis in Axis.values) {
+      testWidgets(
+        'moves the divider by every delta, ${axis.name}, uncontrolled',
+        (tester) async {
+          await tester.pumpWidget(wrap(split(axis: axis)));
+          final g = await grab(tester, axis);
+          final before = extentOf(tester, axis);
+
+          for (var i = 0; i < 5; i++) {
+            await g.moveBy(along(axis, 10));
+          }
+          await tester.pump();
+
+          expect(extentOf(tester, axis), closeTo(before + 50, 0.01));
+          await g.up();
+        },
+      );
+
+      testWidgets(
+        'moves the divider by every delta, ${axis.name}, controlled',
+        (tester) async {
+          var value = 0.25;
+          await tester.pumpWidget(
+            wrap(
+              StatefulBuilder(
+                builder: (context, setState) => split(
+                  axis: axis,
+                  fraction: value,
+                  onFractionChanged: (f) => setState(() => value = f),
+                ),
+              ),
+            ),
+          );
+          final g = await grab(tester, axis);
+          final before = extentOf(tester, axis);
+
+          for (var i = 0; i < 5; i++) {
+            await g.moveBy(along(axis, 10));
+          }
+          await tester.pump();
+
+          expect(extentOf(tester, axis), closeTo(before + 50, 0.01));
+          await g.up();
+        },
+      );
+    }
+
+    testWidgets('waits for the pointer to come back from past a minimum', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(split(initialFraction: 0.25, minStartExtent: 150)),
+      );
+      final g = await grab(tester, Axis.horizontal);
+      final now = extentOf(tester, Axis.horizontal);
+      // Out to the minimum and 50 px beyond it.
+      await g.moveBy(Offset(-(now - 150) - 50, 0));
+      await tester.pump();
+      expect(tester.getSize(find.byKey(startKey)).width, 150);
+
+      await g.moveBy(const Offset(20, 0));
+      await tester.pump();
+      // The pointer is still 30 px short of the bar.
+      expect(tester.getSize(find.byKey(startKey)).width, 150);
+
+      await g.moveBy(const Offset(30 + 10, 0));
+      await tester.pump();
+      expect(tester.getSize(find.byKey(startKey)).width, closeTo(160, 0.01));
+      await g.up();
+    });
+
+    testWidgets('a cancelled drag leaves the divider where it was dropped', (
+      tester,
+    ) async {
+      await tester.pumpWidget(wrap(split()));
+      final g = await grab(tester, Axis.horizontal);
+      final dropped = extentOf(tester, Axis.horizontal);
+      await g.cancel();
+      await tester.pump();
+
+      // The next drag starts from where the bar is, not from the cancelled one.
+      final again = await grab(tester, Axis.horizontal);
+      final start = extentOf(tester, Axis.horizontal);
+      expect(start, greaterThan(dropped));
+      await again.moveBy(const Offset(10, 0));
+      await tester.pump();
+      expect(extentOf(tester, Axis.horizontal), closeTo(start + 10, 0.01));
+      await again.up();
+    });
   });
 }
