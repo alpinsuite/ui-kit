@@ -7,6 +7,22 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Enter presses a `SlateDialog`'s primary action.** It did nothing, in every
+  dialog. A field with its own `onSubmitted`, and a control that has been tabbed
+  to, keep the key.
+- `SlateMenuEscape`, which closes a `MenuAnchor` on Escape wherever the focus
+  is. The kit's own menus, selects, split buttons and colour buttons use it.
+
+### Fixed
+
+- **Escape did not close a menu opened with the pointer.** The focus stays where
+  it was, so the key never reached the menu.
+- Clicking a submenu's row closed the submenu that hovering it had just opened.
+- `SlateField` drew its box around the line of text, about half the height of
+  `SlateMetrics.fieldHeight`. It now fills the height it reserves.
+
 ## [0.10.1] - 2026-12-02
 
 ### Fixed

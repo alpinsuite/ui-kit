@@ -568,8 +568,13 @@ class SlateField extends StatelessWidget {
           fontSize: theme.metrics.smallFontSize,
           color: enabled ? null : palette.inkDim,
         ),
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
-          isDense: true,
+          // Not dense: a dense decoration draws its box around the line of text
+          // and ignores the height it was given, so a field promised
+          // [SlateMetrics.fieldHeight] was drawn half as tall as the select
+          // beside it.
+          isDense: false,
           filled: true,
           fillColor: palette.field,
           hintText: hint,

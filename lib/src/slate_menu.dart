@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'slate_icons.dart';
 import 'slate_theme.dart';
@@ -57,6 +58,49 @@ MenuStyle slateMenuStyle(SlateThemeData theme) {
     ),
     visualDensity: VisualDensity.compact,
   );
+}
+
+/// Closes a menu on Escape, wherever the focus is.
+///
+/// Goes among a [MenuAnchor]'s `menuChildren`, takes no room, and works for as
+/// long as the panel is showing. It exists because opening a menu with the
+/// pointer deliberately leaves the focus where it was — in a document, usually
+/// — so the key goes there and `MenuAnchor`'s own Escape never sees it.
+///
+/// Handled before the focus tree rather than beside it: the same Escape must
+/// not also cancel whatever the document was in the middle of.
+class SlateMenuEscape extends StatefulWidget {
+  const SlateMenuEscape({required this.controller, super.key});
+
+  final MenuController controller;
+
+  @override
+  State<SlateMenuEscape> createState() => _SlateMenuEscapeState();
+}
+
+class _SlateMenuEscapeState extends State<SlateMenuEscape> {
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) widget.controller.close();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// A row of top-level menus that behave as one bar.
@@ -155,6 +199,7 @@ class _SlateMenuButtonState extends State<SlateMenuButton> {
           if (mounted) setState(() => _open = false);
         },
         menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
           Builder(
             builder: (context) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -364,8 +409,10 @@ class _SlateSubmenuState extends State<SlateSubmenu> {
         builder: (context, controller, _) => _SubmenuRow(
           label: widget.label,
           onEnter: controller.open,
-          onTap: () =>
-              controller.isOpen ? controller.close() : controller.open(),
+          // Not a toggle. The pointer had to enter the row to click it, and
+          // entering already opened the panel — so toggling closed it under
+          // everybody who clicks rather than waits.
+          onTap: controller.open,
         ),
       ),
     );

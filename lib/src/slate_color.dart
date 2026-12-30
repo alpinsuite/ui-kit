@@ -297,6 +297,7 @@ class _SlateColorButtonState extends State<SlateColorButton> {
         controller: _controller,
         style: slateMenuStyle(theme),
         menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
           SlateColorPopover(
             value: widget.color,
             noColorLabel: widget.noColorLabel,

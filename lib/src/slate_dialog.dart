@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'slate_controls.dart';
 import 'slate_theme.dart';
@@ -10,8 +13,12 @@ import 'slate_theme.dart';
 /// are separated by hairlines instead of padding alone, which is what lets the
 /// body stay tight without the dialog turning into an undifferentiated block.
 ///
+/// Enter presses the primary action, from anywhere in the dialog that has no
+/// better use for it: a field with its own `onSubmitted`, or a control that has
+/// been tabbed to, keeps the key.
+///
 /// Return it from `showDialog`'s builder; it supplies its own [Dialog] wrapper.
-class SlateDialog extends StatelessWidget {
+class SlateDialog extends StatefulWidget {
   const SlateDialog({
     required this.title,
     required this.content,
@@ -30,13 +37,73 @@ class SlateDialog extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(BuildContext context) {
+  State<SlateDialog> createState() => _SlateDialogState();
+}
+
+class _SlateDialogState extends State<SlateDialog> {
+  final FocusNode _focus = FocusNode(
+    debugLabel: 'SlateDialog',
+    skipTraversal: true,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Asked for after the first frame rather than with `autofocus`: the first
+    // widget to ask wins, and that would be this one rather than the field a
+    // dialog wants typed into.
+    // And a microtask later still, because that is when an autofocus lands.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        if (FocusScope.of(context).focusedChild == null) _focus.requestFocus();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    if (!_focus.hasPrimaryFocus && !_inPlainField()) {
+      return KeyEventResult.ignored;
+    }
+    for (final action in widget.actions.reversed) {
+      if (action is! SlateButton || action.kind != SlateButtonKind.primary) {
+        continue;
+      }
+      action.onPressed?.call();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Whether the focus is in one line of text that does nothing with Enter.
+  bool _inPlainField() {
+    final field = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>();
+    return field != null && field.maxLines == 1 && field.onSubmitted == null;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _focus, onKeyEvent: _onKey, child: _box(context));
+
+  Widget _box(BuildContext context) {
     final theme = context.slate;
     return Dialog(
       backgroundColor: const Color(0x00000000),
       elevation: 0,
       child: Container(
-        width: width,
+        width: widget.width,
         decoration: theme.popoverDecoration,
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -45,12 +112,12 @@ class SlateDialog extends StatelessWidget {
           children: <Widget>[
             Padding(
               padding: EdgeInsets.fromLTRB(theme.metrics.pad + 4, 11, 11, 11),
-              child: Text(title, style: theme.titleStyle),
+              child: Text(widget.title, style: theme.titleStyle),
             ),
             const SlateSeparator(),
             Padding(
               padding: EdgeInsets.all(theme.metrics.pad + 4),
-              child: content,
+              child: widget.content,
             ),
             const SlateSeparator(),
             Padding(
@@ -65,7 +132,7 @@ class SlateDialog extends StatelessWidget {
                 alignment: WrapAlignment.end,
                 spacing: 8,
                 runSpacing: 8,
-                children: actions,
+                children: widget.actions,
               ),
             ),
           ],

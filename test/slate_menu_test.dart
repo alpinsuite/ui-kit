@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
 
@@ -246,6 +247,72 @@ void main() {
   });
 
   group('SlateSubmenu', () {
+    testWidgets('clicking the row it opened from leaves it open', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          SlateMenuBar(
+            children: <Widget>[
+              SlateMenuButton(
+                label: 'File',
+                items: (context) => <Widget>[
+                  SlateSubmenu(
+                    label: 'Recent',
+                    items: (context) => <Widget>[
+                      SlateMenuItem(label: 'sketch.png', onPressed: () {}),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      await hover(tester, find.text('Recent'));
+      await tester.tap(find.text('Recent'));
+      await tester.pumpAndSettle();
+      expect(find.text('sketch.png'), findsOneWidget);
+    });
+
+    testWidgets('Escape closes a menu that never took the focus', (
+      tester,
+    ) async {
+      final elsewhere = FocusNode();
+      addTearDown(elsewhere.dispose);
+      await tester.pumpWidget(
+        wrap(
+          Column(
+            children: <Widget>[
+              Focus(focusNode: elsewhere, child: const Text('page')),
+              SlateMenuBar(
+                children: <Widget>[
+                  SlateMenuButton(
+                    label: 'File',
+                    items: (context) => <Widget>[
+                      SlateMenuItem(label: 'New', onPressed: () {}),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      elsewhere.requestFocus();
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      expect(find.text('New'), findsOneWidget);
+      elsewhere.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('New'), findsNothing);
+    });
+
     testWidgets('opens on hover and closes the whole chain on a choice', (
       tester,
     ) async {

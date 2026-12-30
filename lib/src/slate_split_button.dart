@@ -130,7 +130,10 @@ class _SlateSplitButtonState extends State<SlateSplitButton> {
         childFocusNode: _chevron,
         style: slateMenuStyle(theme),
         alignmentOffset: const Offset(0, 4),
-        menuChildren: widget.menuChildren,
+        menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
+          ...widget.menuChildren,
+        ],
         builder: (BuildContext context, MenuController controller, Widget? _) =>
             Row(
               mainAxisSize: MainAxisSize.min,

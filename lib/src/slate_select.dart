@@ -74,6 +74,7 @@ class _SlateSelectState<T> extends State<SlateSelect<T>> {
         style: slateMenuStyle(theme),
         alignmentOffset: const Offset(0, 4),
         menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
           for (final value in widget.values)
             _SelectRow(
               label: widget.labelOf(value),

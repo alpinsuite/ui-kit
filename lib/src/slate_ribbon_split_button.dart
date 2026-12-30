@@ -294,7 +294,10 @@ class _SlateRibbonSplitButtonState extends State<SlateRibbonSplitButton> {
         childFocusNode: _menu,
         style: slateMenuStyle(theme),
         alignmentOffset: Offset(0, metrics.gap / 2),
-        menuChildren: widget.menuChildren,
+        menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
+          ...widget.menuChildren,
+        ],
         builder: (context, controller, _) => Container(
           height: metrics.ribbonButtonHeight,
           constraints: BoxConstraints(
