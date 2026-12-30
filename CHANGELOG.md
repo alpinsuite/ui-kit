@@ -61,6 +61,276 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`SlateIcons.caption`** — an object with a named line under it, for Word's
+  Insert ▸ Caption. It replaces `stepBadge`, which is `paint`'s glyph for the
+  numeral that tool stamps on a screenshot and says *a number*; what a caption
+  means is that the object has a **label** attached, and the number in it looks
+  after itself.
+
+  **The object is filled, not framed, and that is the whole design.** Word draws
+  an outlined picture frame with a bar beneath, and that was the first thing
+  tried and the thing the sheet killed: at fifteen pixels `image`'s sun and
+  mountains are only a few marks inside a light frame, so an outlined frame with
+  nothing in it is `image` with its contents removed. A solid slab against a
+  light frame with specks in it is a difference that survives at that size; an
+  empty frame against a nearly empty one is not. The two were rendered adjacent
+  at fifteen pixels before and after the change.
+
+  Two rules under it rather than one, the second short, because that is a
+  paragraph and a paragraph under a thing is a caption. And the gap does the
+  rest: with the first rule two units below the slab the two merge into one mass
+  with a thick base, and at nearly three they separate.
+
+  Also killed by the sheet: a single short centred rule, and an outlined frame
+  with a solid strip beneath — both read as a screen on a pedestal, which is to
+  say as `monitor`.
+
+- **`SlateIcons.crossReference`** — an arrow going *into* a page, through a
+  break in its edge. It replaces `arrowRight` as the stand-in, and `arrowRight`
+  was saying the wrong thing: a bare arrow means "next", not "a reference to
+  somewhere else in this document".
+
+  **The break in the outline is the glyph.** An arrow that stops outside the
+  sheet points *at* a document; one that passes through the edge goes into it,
+  which is what a cross-reference does. Both were drawn and rendered side by
+  side before this one was chosen.
+
+  The hard part was company rather than legibility. It sits beside `link` and
+  `bookmark`, a row under `header` and `footer`, and near `margins` and
+  `pageWidth` — so "a page with a small mark on it" was already several glyphs
+  in the same band, and a fifth had to differ by more than where its mark sits.
+  Breaking the outline changes the silhouette rather than the contents, which is
+  what none of the others do.
+
+  Twelve candidates over three rounds, all rendered at fifteen pixels and
+  magnified with no filtering, beside the glyphs it will actually be adjacent to
+  rather than against an empty background. Four were rejected on what the sheet
+  showed: an arrow crossing an *unbroken* edge smears its head into the outline;
+  lines of text on the page close into a block and it becomes `header` with an
+  arrow; a filled bar inside marking the target lines up with the shaft and
+  reads as one stroke straight through the page; and two pages with an arrow
+  between them give each sheet under five pixels of width and read as merging
+  cells.
+
+- **`SlateRibbon.collapsed`** — the band put away, leaving the tab strip. Word
+  binds Ctrl+F1 to exactly this, and a 92px band over a 32px strip is a quarter
+  of a laptop's chrome.
+
+  **The band is not built at all** while it is set, rather than built at no
+  height or built and hidden. The point of collapsing a command surface is to
+  give the height back to whatever is under it, and a box of zero height still
+  costs the layout of everything inside it on every rebuild — which for a ribbon
+  is every keystroke that moves the caret between formats. The selected tab's
+  `body` builder is simply not called.
+
+  The tabs stay, and stay clickable. What a click *means* while collapsed is the
+  caller's business: `onSelected` is reported as it always is, and a caller that
+  wants Word's behaviour expands in response to it. The kit takes no view,
+  because the two reasonable answers — expand and stay expanded, or show the
+  band as a dismissing overlay — differ by a whole feature and only the
+  application knows which it has.
+
+  The strip picks up the hairline the band was carrying, or the chrome runs into
+  whatever is beneath it. `trailing` has always been documented as the place a
+  collapse control goes; now there is something for it to control.
+
+- **`SlateIcons.changeCase`** — a capital and a lowercase of the same letter,
+  which is Word's mark for Change Case. It replaces `swap` as the stand-in, and
+  `swap` was saying the wrong thing: two arrows head to tail mean *exchange*.
+
+  The pair is the meaning. One letter says "text"; two sizes of the same letter
+  say "the case of it" — so the small one has to stay readable as an `a` rather
+  than becoming a blob beside the `A`, which is the whole difficulty at fifteen
+  pixels.
+
+  Eight candidates were rendered at working size and magnified with no
+  filtering, beside `sigma`, `symbol`, `percent`, `fx`, `bold` and `fontColor`
+  for the family, and beside `swap` so the improvement was shown rather than
+  assumed. **The crossbar sits lower than a letterform would put it** — three
+  quarters of the way down rather than `fontColor`'s three fifths — and that is
+  forced by the pixel grid rather than chosen: the version with the correct bar
+  height was drawn, rendered, and rejected because the counter above it closes
+  into a solid triangle and the `A` stops being an `A`. The capital is also
+  narrower than `fontColor`'s, which has the whole box to itself; sharing the
+  box is what pays for the second letter.
+
+- **`SlateRibbonSplitButton`** — Word's Paste: one ribbon cell, the glyph on top
+  runs the command and the name and chevron underneath open the alternatives.
+  Two targets in one cell, so the common case costs one click and never shows
+  the list.
+
+  **A sibling of `SlateRibbonButton`, not a mode on it.** A plain cell is one
+  hit region, one hover state and one focus stop; this is two of each, plus a
+  `MenuAnchor`, a `MenuController` and a focus node with a lifetime. Folded into
+  one widget, half the fields of the plain button become conditionally
+  meaningful and every cell in the band carries a menu anchor it never opens.
+  The kit drew the same line once already, between `SlateIconButton` and
+  `SlateSplitButton`.
+
+  **The split runs across the cell, not down it.** `SlateSplitButton` puts its
+  halves side by side because it is a wide, short control; a ribbon cell is a
+  glyph over a name, so a vertical seam would cut both of them in half. The
+  horizontal one falls exactly where the cell is already divided.
+
+  It keeps `SlateSplitButton`'s contract: only the half under the pointer
+  lights, `onPressed: null` disables the action alone (a paste command with an
+  empty clipboard still has alternatives worth reading), and an empty
+  `menuChildren` draws no chevron at all — the cell degrades to a single action
+  target covering the whole of itself, which is what the control is when it has
+  nothing to offer.
+
+- **A dialog launcher on `SlateRibbonGroup`** — the corner control Word puts on
+  Font, Paragraph and the rest, opening the group's full dialog. Pass a
+  `SlateRibbonLauncher`; present or absent is the object, enabled or disabled is
+  its `onPressed`. It is focusable, tooltipped and a real tab stop, and a
+  disabled one is drawn dimmed and is not a stop, as everywhere in this kit.
+
+  **It is laid over the group rather than into it.** A row of caption and
+  launcher shifts every captioned group left by half a launcher, and a band of
+  groups then stops reading along one line; padding the caption to make room
+  instead makes a short-captioned group wider the moment it gains one.
+  Positioned in a `Stack` it contributes nothing to the group's size and moves
+  the caption not at all — asserted against a group built both ways. The price
+  is that a caption long enough to reach the trailing edge runs under the
+  launcher rather than ellipsising short of it, which is Word's behaviour too.
+
+  **It is sixteen points square, which is under WCAG 2.2's 24x24 pointer
+  target** (2.5.8, level AA). There is no way to meet that here: the launcher
+  lives in the caption row, and growing it means growing `ribbonCaptionHeight`
+  and with it the whole band — moving every group in every ribbon, captioned or
+  not, for a control most groups do not have. Filling the row is the most target
+  there is to give. A caller who needs the criterion met puts the same command
+  in the group as a `SlateRibbonButton`, where there is room for it.
+
+- **`SlateIcons.dialogLauncher`** — the diagonal corner arrow the launcher
+  draws. Verified at the twelve pixels it is actually rendered at, magnified
+  with no filtering: Word's version puts a corner bracket behind the arrow, and
+  at this size the bracket runs into the arrow's tail and the pair reads as a
+  squiggle.
+
+- **Ribbon split and launcher metrics** — `ribbonSplitActionHeight`,
+  `ribbonSplitChevronSize` and `ribbonLauncherSize` on `SlateMetrics`, all
+  scaled by `scaled()`. The action half is one number rather than two that could
+  be set to disagree: the menu half is whatever is left of `ribbonButtonHeight`.
+
+### Changed
+
+- **`SlateRibbon`'s tab strip is one tab stop, and the arrows move within it.**
+  A roving tabindex, which is what a desktop tab strip and the ARIA tabs pattern
+  both do: `Tab` enters the strip at the *selected* tab, Left and Right move
+  along it, Home and End go to the ends, and `Tab` again leaves the strip
+  altogether rather than walking to the next tab.
+
+  It fixes two things at once. The strip had no arrow-key movement at all, and
+  every tab was its own stop — so a four-tab ribbon put four stops between the
+  window furniture and the document, and somebody heading for their text with
+  the keyboard walked the command surface to get there.
+
+  Left and Right **select** as they move, rather than moving focus and waiting
+  for Enter. That is Word's behaviour, and what makes it safe is that visiting a
+  ribbon tab swaps the band and changes no document; where arrowing onto a thing
+  would commit to it, the other half of the convention is the right one. Enter
+  and Space still activate, as they do on every control in this kit. The arrows
+  wrap at both ends — a strip is a short ring the user can see all of.
+
+  **The commands in the band below are still a stop each.** Getting past those
+  is a separate question with a real decision in it (Word answers it with Alt
+  access keys, not with traversal) and it is deliberately not guessed at here.
+
+- **A ribbon tab announces as a tab.** `SemanticsRole.tab` on each one and
+  `SemanticsRole.tabBar` on the strip, plus `inMutuallyExclusiveGroup` for the
+  platforms with no tab role to map onto. They were announcing as buttons with a
+  selected flag, which is N unrelated controls that happen to sit in a row, with
+  nothing saying that choosing one unchooses the rest.
+
+  Still missing is Flutter's own "Tab 2 of 4" position announcement: that is a
+  localised string and this kit ships no localisations. A caller who wants it
+  puts it in `SlateRibbonTab.tooltip`, which is what a screen reader reads when
+  it is set.
+
+### Added
+
+- **Nine glyphs a word processor's ribbon needs** — `bookmark`, `header`,
+  `footer`, `pageNumber`, `symbol`, `margins`, `orientation`, `pageWidth` and
+  `splitWindow`. Each was standing in with the nearest existing mark, and two of
+  those stand-ins were saying the wrong thing outright: `sigma` for Symbol means
+  *sum*, and `swap` for Fit Width means *exchange*.
+
+  Every one was rendered at fifteen pixels, magnified with no filtering so the
+  real pixel grid could be counted, and put beside the glyph it replaces and
+  anything already in the kit it could be confused with. Four of the nine were
+  redrawn because of what that showed, and the reasons are in the source:
+
+  - `header` and `footer` are an exact mirror about the middle of the sheet,
+    and the band is filled, full-width and twice a stroke thick. Drawn at the
+    weight of the body lines they read as a page with three stripes on it
+    either way up, and the mirror was invisible. They keep a *narrow* sheet on
+    purpose — a band across a wide one is `splitWindow` with its splitter moved.
+  - `pageNumber` is a hash filling the grid, with no sheet behind it. A page
+    leaves about seven pixels of interior at working size, and a hash inside
+    that renders as a dark square; outside it, as a smear beside a box.
+  - `margins` is a filled text block on a *wide* sheet, inset equally on all
+    four sides. Word's dashed guide is not available at this size — a dash and
+    its gap come to about a pixel — and on a portrait sheet the block fuses with
+    the frame down both edges.
+  - `pageWidth` is one shaft with a head at each end, inside the same wide
+    sheet. Run outside the page the shafts are under four pixels and the glyph
+    reads as a plus.
+
+- **`SlateRibbon`, `SlateRibbonGroup` and `SlateRibbonButton`** — the command
+  band a word processor is built around: a strip of tabs, and under the selected
+  one a row of groups, each a cluster of large icon-above-label buttons with the
+  set's name captioned beneath.
+
+  The shape exists because a toolbar and a ribbon answer different questions. A
+  toolbar hides every command behind a glyph and a hover, which is right for the
+  dozen somebody uses hourly and wrong for the hundred they use monthly; a
+  ribbon pays width for the name so a command can be found by *reading* rather
+  than by remembering where it was. `SlateRibbonButton` is therefore a large
+  cell in a horizontal band — a relative of `SlateActivityBar`'s labelled
+  destination, deliberately not the same widget, because a rail item is a square
+  sized by `activityBarWidth` and this one is sized by `ribbonButtonHeight`.
+
+  The tab strip is a **sibling of `SlateTabStrip`, not a variant of it**. A
+  document tab closes, goes modified, and turns italic while it is a preview,
+  and it counts double clicks so it can be pinned — which costs every single
+  click the double-tap timeout before it resolves. A command tab has nothing to
+  close and nothing to pin: bolting those semantics onto a command surface would
+  buy a shared widget at the price of a delay on every tab change and four
+  parameters that must always be off.
+
+  A band sits *inside* the window, so it is drawn flat — the chrome and panel
+  roles with a hairline under them and no shadow, which is the vocabulary of the
+  other in-window bars. The shadow vocabulary stays with the things that float
+  over a window. A group carries its own trailing hairline, so one composed
+  outside a band still arrives with it.
+
+  Both the strip and the band **scroll sideways, with a mouse**, rather than
+  dropping a tab or a group off the edge of a narrow window. That takes undoing
+  two Flutter defaults, neither of which announces itself: a `ScrollBehavior`
+  omits the mouse from its drag devices on every desktop platform, and a
+  horizontal `Scrollable` reads only the horizontal component of a scroll and
+  ignores the vertical one. Left alone, the two together make a group past the
+  edge unreachable with a mouse at all — which on a command surface means the
+  command does not exist. Click-drag and a plain vertical wheel both work, and
+  the band carries a `SlateScrollbar` laid *over* it rather than under it, so
+  the bar never shortens the height every group is measured against.
+
+  No separate toggle widget: a command currently in effect sets `selected`, as
+  `SlateIconButton` already does.
+
+- **Ribbon metrics** — `ribbonHeight`, `ribbonButtonHeight`,
+  `ribbonButtonMinWidth`, `ribbonButtonMaxWidth`, `ribbonIconSize`,
+  `ribbonGroupGap` and `ribbonCaptionHeight` on `SlateMetrics`, all scaled by
+  `scaled()`. A command is as wide as its own label between those two bounds:
+  wide enough that a one-word command is not a sliver, narrow enough that a
+  verbose one wraps and ellipsises instead of moving the rest of the band. `ribbonHeight` is the band under the tab strip, not including it,
+  because the strip is a strip of tabs like any other while the band is the
+  thing a group has to fill. `ribbonIconSize` is its own number rather than a
+  multiple of `iconSize`: how big a glyph is inside a twenty-pixel control and
+  how big it is when it is the thing being aimed at are different questions.
+  Nothing that already shipped moved.
+
 - **`SlateRadioGroup`** — mutually exclusive choices with none of them hidden.
   A `SlateSelect` shows one option and puts the rest behind a click, which is
   right for a long list where the current value is the interesting part, and

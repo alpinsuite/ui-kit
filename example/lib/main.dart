@@ -67,6 +67,8 @@ class _GalleryState extends State<_Gallery> {
   String _shellTab = 'a';
   String? _shellPreview = 'b';
   int _labelledCategory = 0;
+  String _ribbonTab = 'home';
+  bool _ribbonBold = true;
   int _gridRow = 2;
   final Set<int> _collapsed = <int>{};
 
@@ -274,6 +276,10 @@ class _GalleryState extends State<_Gallery> {
                   _labelledRail(theme),
                   SizedBox(height: theme.metrics.pad + 8),
 
+                  _section(theme, 'Ribbon'),
+                  _ribbon(theme),
+                  SizedBox(height: theme.metrics.pad + 8),
+
                   _section(theme, 'Grid'),
                   _dataGrid(theme),
                   SizedBox(height: theme.metrics.pad + 8),
@@ -397,6 +403,197 @@ class _GalleryState extends State<_Gallery> {
             ),
           };
         },
+      ),
+    );
+  }
+
+  /// The Word-shaped command band: a strip of tabs, and under it groups of
+  /// large buttons with the name of every command on the surface.
+  ///
+  /// Worth hovering rather than only reading. Bold is a real toggle here, Copy
+  /// is disabled the way it is with nothing selected, and the band scrolls
+  /// sideways rather than dropping a group when the window is narrow.
+  Widget _ribbon(SlateThemeData theme) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.palette.border),
+      ),
+      child: SlateRibbon(
+        selectedId: _ribbonTab,
+        onSelected: (String id) => setState(() => _ribbonTab = id),
+        trailing: <Widget>[
+          SlateIconButton(
+            icon: SlateIcons.chevronUp,
+            onPressed: () => _ran('Collapse the ribbon'),
+            tooltip: 'Collapse the ribbon',
+          ),
+        ],
+        tabs: <SlateRibbonTab>[
+          SlateRibbonTab(
+            id: 'home',
+            label: 'Home',
+            body: (_) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SlateRibbonGroup(
+                  caption: 'Clipboard',
+                  children: <Widget>[
+                    // The split cell: the glyph pastes, the name and chevron
+                    // underneath open the alternatives. Worth hovering -- only
+                    // the half under the pointer lights.
+                    SlateRibbonSplitButton(
+                      icon: SlateIcons.paste,
+                      label: 'Paste',
+                      tooltip: 'Paste (Ctrl+V)',
+                      menuTooltip: 'Paste options',
+                      onPressed: () => _ran('Paste'),
+                      menuChildren: <Widget>[
+                        SlateMenuItem(
+                          label: 'Paste',
+                          onPressed: () => _ran('Paste'),
+                        ),
+                        SlateMenuItem(
+                          label: 'Paste Special...',
+                          onPressed: () => _ran('Paste Special'),
+                        ),
+                        SlateMenuItem(
+                          label: 'Keep Text Only',
+                          onPressed: () => _ran('Keep Text Only'),
+                        ),
+                      ],
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.cut,
+                      label: 'Cut',
+                      onPressed: () => _ran('Cut'),
+                    ),
+                    // Nothing is selected, so there is nothing to copy.
+                    const SlateRibbonButton(
+                      icon: SlateIcons.copy,
+                      label: 'Copy',
+                      onPressed: null,
+                    ),
+                  ],
+                ),
+                SlateRibbonGroup(
+                  caption: 'Font',
+                  // The corner control Word puts on Font, Paragraph and the
+                  // rest: the band shows the commands worth a click, and this
+                  // is the way to everything else.
+                  launcher: SlateRibbonLauncher(
+                    tooltip: 'Font options',
+                    onPressed: () => _ran('Font options'),
+                  ),
+                  children: <Widget>[
+                    SlateRibbonButton(
+                      icon: SlateIcons.bold,
+                      label: 'Bold',
+                      selected: _ribbonBold,
+                      onPressed: () =>
+                          setState(() => _ribbonBold = !_ribbonBold),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.italic,
+                      label: 'Italic',
+                      onPressed: () => _ran('Italic'),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.fontColor,
+                      label: 'Font colour',
+                      onPressed: () => _ran('Font colour'),
+                    ),
+                  ],
+                ),
+                SlateRibbonGroup(
+                  caption: 'Paragraph',
+                  // Disabled, to show the state: it is still drawn and still
+                  // named, because a dialog that cannot be opened yet is a real
+                  // state and hiding the launcher teaches the reader it does
+                  // not exist.
+                  launcher: const SlateRibbonLauncher(
+                    tooltip: 'Paragraph options',
+                    onPressed: null,
+                  ),
+                  children: <Widget>[
+                    SlateRibbonButton(
+                      icon: SlateIcons.alignLeft,
+                      label: 'Align left',
+                      onPressed: () => _ran('Align left'),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.alignCenter,
+                      label: 'Centre',
+                      onPressed: () => _ran('Centre'),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.numberedList,
+                      label: 'Numbered list',
+                      onPressed: () => _ran('Numbered list'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SlateRibbonTab(
+            id: 'insert',
+            label: 'Insert',
+            body: (_) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SlateRibbonGroup(
+                  caption: 'Tables',
+                  children: <Widget>[
+                    SlateRibbonButton(
+                      icon: SlateIcons.table,
+                      label: 'Table',
+                      onPressed: () => _ran('Table'),
+                    ),
+                  ],
+                ),
+                SlateRibbonGroup(
+                  caption: 'Illustrations',
+                  children: <Widget>[
+                    SlateRibbonButton(
+                      icon: SlateIcons.image,
+                      label: 'Picture',
+                      onPressed: () => _ran('Picture'),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.chartColumn,
+                      label: 'Chart',
+                      onPressed: () => _ran('Chart'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SlateRibbonTab(
+            id: 'review',
+            label: 'Review',
+            body: (_) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SlateRibbonGroup(
+                  caption: 'Comments',
+                  children: <Widget>[
+                    SlateRibbonButton(
+                      icon: SlateIcons.comment,
+                      label: 'New comment',
+                      onPressed: () => _ran('New comment'),
+                    ),
+                    SlateRibbonButton(
+                      icon: SlateIcons.trackChanges,
+                      label: 'Track changes',
+                      onPressed: () => _ran('Track changes'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -800,6 +997,8 @@ class _GalleryState extends State<_Gallery> {
       'zoomIn': SlateIcons.zoomIn,
       'zoomOut': SlateIcons.zoomOut,
       'sidebar': SlateIcons.sidebar,
+      'splitWindow': SlateIcons.splitWindow,
+      'dialogLauncher': SlateIcons.dialogLauncher,
       'tiles': SlateIcons.tiles,
       'list': SlateIcons.list,
       'rotateRight': SlateIcons.rotateRight,
@@ -840,8 +1039,19 @@ class _GalleryState extends State<_Gallery> {
       'alignJustify': SlateIcons.alignJustify,
       'table': SlateIcons.table,
       'image': SlateIcons.image,
+      'caption': SlateIcons.caption,
       'pageBreak': SlateIcons.pageBreak,
+      'header': SlateIcons.header,
+      'footer': SlateIcons.footer,
+      'pageNumber': SlateIcons.pageNumber,
+      'margins': SlateIcons.margins,
+      'orientation': SlateIcons.orientation,
+      'pageWidth': SlateIcons.pageWidth,
+      'bookmark': SlateIcons.bookmark,
+      'crossReference': SlateIcons.crossReference,
+      'symbol': SlateIcons.symbol,
       'fontColor': SlateIcons.fontColor,
+      'changeCase': SlateIcons.changeCase,
       'highlight': SlateIcons.highlight,
       'comment': SlateIcons.comment,
       'trackChanges': SlateIcons.trackChanges,
