@@ -28,6 +28,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `SlateStatusBar` gives its read-outs all the room the controls leave. They had
+  half of it, so a count was cut off beside an empty gap.
 - A ribbon too wide for its window hid its groups' captions behind the
   scrollbar. The bar is thinner there, and no longer stays behind on a tab
   that fits.

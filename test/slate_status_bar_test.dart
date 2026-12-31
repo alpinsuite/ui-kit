@@ -155,4 +155,19 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'it overflowed');
     expect(find.text('zoom'), findsOneWidget);
   });
+  testWidgets('read-outs have all the room the controls leave', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        const SizedBox(
+          width: 300,
+          child: SlateStatusBar(
+            leading: <Widget>[SizedBox(key: Key('read'), width: 190)],
+            trailing: <Widget>[SizedBox(width: 100)],
+          ),
+        ),
+      ),
+    );
+    final strip = tester.getRect(find.byType(SingleChildScrollView));
+    expect(strip.right, tester.getRect(find.byKey(const Key('read'))).right);
+  });
 }

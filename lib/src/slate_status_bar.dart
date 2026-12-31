@@ -134,17 +134,19 @@ class SlateStatusBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Flexible(
-            // Loose, so a bar with room to spare lays its read-outs out at
-            // their natural size and nothing moves.
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              // A status bar is not a place anybody expects to drag, so the
-              // strip scrolls only when a pointer wheel or a trackpad asks.
-              child: Row(mainAxisSize: MainAxisSize.min, children: leading),
+          // All the room the controls leave. Sharing it with a spacer gave the
+          // read-outs half, and cut a word count beside an empty gap.
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                // A status bar is not a place anybody expects to drag, so the
+                // strip scrolls only when a pointer wheel or a trackpad asks.
+                child: Row(mainAxisSize: MainAxisSize.min, children: leading),
+              ),
             ),
           ),
-          const Spacer(),
           ...trailing,
         ],
       ),
