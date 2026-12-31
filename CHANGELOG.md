@@ -38,6 +38,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A `SlateDialog` taller than its window scrolls between its title and its
+  buttons. The buttons were out of reach.
 - A menu that opened under a resting pointer lit the row there, and Enter chose
   it. The pointer lights a row by moving on it.
 - A context menu is as wide as its longest row, and scrolls when the window is

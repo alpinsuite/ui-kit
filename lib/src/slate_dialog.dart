@@ -115,9 +115,15 @@ class _SlateDialogState extends State<SlateDialog> {
               child: Text(widget.title, style: theme.titleStyle),
             ),
             const SlateSeparator(),
-            Padding(
-              padding: EdgeInsets.all(theme.metrics.pad + 4),
-              child: widget.content,
+            // The title and the buttons stay, and what is between them scrolls
+            // in a window too short for it. It pushed the buttons out of the
+            // window, and there was nothing left to press.
+            Flexible(
+              child: SingleChildScrollView(
+                primary: false,
+                padding: EdgeInsets.all(theme.metrics.pad + 4),
+                child: widget.content,
+              ),
             ),
             const SlateSeparator(),
             Padding(

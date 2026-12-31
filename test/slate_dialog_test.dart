@@ -31,6 +31,26 @@ void main() {
       expect(find.text('Resize'), findsOneWidget);
     });
 
+    testWidgets('keeps its buttons in a window too short for it', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(600, 300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        wrap(
+          SlateDialog(
+            title: 'Tall',
+            content: const SizedBox(height: 900, child: Text('Body')),
+            actions: <Widget>[SlateButton(label: 'Close', onPressed: () {})],
+          ),
+        ),
+      );
+      expect(tester.getRect(find.text('Close')).bottom, lessThan(300));
+      final scrolls = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scrolls.position.maxScrollExtent, greaterThan(600));
+    });
+
     testWidgets('draws itself as a popover, not a Material card', (
       tester,
     ) async {
