@@ -928,9 +928,15 @@ class _GalleryState extends State<_Gallery> {
         onChanged: (value) => setState(() => _size = value),
       ),
       const SizedBox(width: 4),
-      SizedBox(
-        width: 26,
-        child: Text('${_size.round()}', style: theme.dimTextStyle),
+      SlateCombo<int>(
+        value: _size.round(),
+        values: const <int>[1, 8, 16, 32, 64],
+        labelOf: (value) => '$value',
+        parse: (text) {
+          final size = int.tryParse(text);
+          return size == null || size < 1 || size > 64 ? null : size;
+        },
+        onChanged: (value) => setState(() => _size = value.toDouble()),
       ),
       SlateSeparator(vertical: true, inset: theme.metrics.gap),
       const SizedBox(width: 4),

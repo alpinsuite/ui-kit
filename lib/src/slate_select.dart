@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'slate_focus.dart';
 import 'slate_icons.dart';
@@ -127,6 +128,231 @@ class _SlateSelectState<T> extends State<SlateSelect<T>> {
                     ],
                   ),
                 ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A [SlateSelect] whose value can be typed as well as chosen.
+///
+/// For a value with more possibilities than a list can hold and a few that are
+/// wanted nearly every time: a font size, a zoom. At rest it looks as the select
+/// does; clicked, the value is a field with all of it selected, and the chevron
+/// or the down arrow opens the list.
+///
+/// What is typed counts on Enter, and on leaving the field, so nothing sees the
+/// `1` on the way to `12`. Escape puts back what was there, and so does leaving
+/// something [parse] makes nothing of.
+class SlateCombo<T> extends StatefulWidget {
+  const SlateCombo({
+    required this.value,
+    required this.values,
+    required this.labelOf,
+    required this.parse,
+    required this.onChanged,
+    this.width = 46,
+    this.inputFormatters,
+    super.key,
+  });
+
+  final T value;
+  final List<T> values;
+  final String Function(T value) labelOf;
+
+  /// The value of what was typed, or null for something that is not one.
+  final T? Function(String text) parse;
+
+  final ValueChanged<T> onChanged;
+
+  /// Of the whole control. Fixed, because a field that grew with what is typed
+  /// in it would push its neighbours along at every key.
+  final double width;
+
+  final List<TextInputFormatter>? inputFormatters;
+
+  @override
+  State<SlateCombo<T>> createState() => _SlateComboState<T>();
+}
+
+class _SlateComboState<T> extends State<SlateCombo<T>> {
+  final MenuController _controller = MenuController();
+  late final TextEditingController _text = TextEditingController(text: _label);
+  late final FocusNode _focus = FocusNode(
+    debugLabel: 'SlateCombo',
+    onKeyEvent: _onKey,
+  )..addListener(_onFocus);
+  bool _hover = false;
+
+  /// The value, or the one just handed over that the owner has yet to give back:
+  /// leaving the field comes right after Enter, and must not hand it over again.
+  late T _value = widget.value;
+
+  String get _label => widget.labelOf(_value);
+
+  @override
+  void didUpdateWidget(SlateCombo<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _value = widget.value;
+    // Not under somebody's typing.
+    if (!_focus.hasFocus && _text.text != _label) _text.text = _label;
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _onFocus() {
+    if (_focus.hasFocus) {
+      _text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _text.text.length,
+      );
+    } else {
+      _settle();
+    }
+    setState(() {});
+  }
+
+  /// Takes what is typed for the value, or puts the value back.
+  void _settle() {
+    if (_text.text == _label) return;
+    final typed = widget.parse(_text.text);
+    if (typed == null || typed == _value) {
+      _text.text = _label;
+    } else {
+      _take(typed);
+    }
+  }
+
+  void _take(T value) {
+    _value = value;
+    // The label of what was understood, which is not always what was typed.
+    _text.text = _label;
+    widget.onChanged(value);
+  }
+
+  /// Back to wherever the focus came from: a document, for a toolbar.
+  void _leave() =>
+      _focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.escape:
+        _text.text = _label;
+        _leave();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowUp:
+        _controller.open();
+        return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _choose(T value) {
+    _take(value);
+    _leave();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.slate;
+    final metrics = theme.metrics;
+    return SlateMenuScope(
+      controller: _controller,
+      parent: null,
+      child: MenuAnchor(
+        controller: _controller,
+        childFocusNode: _focus,
+        style: slateMenuStyle(theme),
+        alignmentOffset: const Offset(0, 4),
+        menuChildren: <Widget>[
+          SlateMenuEscape(controller: _controller),
+          for (final value in widget.values)
+            _SelectRow(
+              label: widget.labelOf(value),
+              selected: value == widget.value,
+              onPressed: () => _choose(value),
+            ),
+        ],
+        builder: (context, controller, _) {
+          final typing = _focus.hasFocus;
+          return MouseRegion(
+            onEnter: (_) => setState(() => _hover = true),
+            onExit: (_) => setState(() => _hover = false),
+            child: Container(
+              width: widget.width,
+              height: metrics.controlHeight,
+              padding: const EdgeInsets.only(left: 5),
+              decoration: BoxDecoration(
+                color: typing
+                    ? theme.palette.field
+                    : _hover || controller.isOpen
+                    ? theme.palette.hover
+                    : const Color(0x00000000),
+                border: Border.all(
+                  color: typing
+                      ? theme.palette.accent
+                      : const Color(0x00000000),
+                ),
+                borderRadius: BorderRadius.circular(metrics.radius),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    // A text field must have one above it, and a control that
+                    // needs what the select beside it does not is a trap.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        inputFormatters: widget.inputFormatters,
+                        cursorWidth: 1,
+                        cursorColor: theme.palette.accent,
+                        style: theme.textStyle.copyWith(
+                          fontSize: metrics.smallFontSize,
+                        ),
+                        decoration: const InputDecoration.collapsed(
+                          hintText: null,
+                        ),
+                        // Left to itself it gives the focus to nobody at all.
+                        onEditingComplete: () {},
+                        onSubmitted: (_) {
+                          _settle();
+                          _leave();
+                        },
+                      ),
+                    ),
+                  ),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => controller.isOpen
+                          ? controller.close()
+                          : controller.open(),
+                      child: SizedBox(
+                        width: 18,
+                        height: metrics.controlHeight,
+                        child: Center(
+                          child: SlateIcon(
+                            SlateIcons.chevronDown,
+                            size: 11,
+                            color: theme.palette.inkDim,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );

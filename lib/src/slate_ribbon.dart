@@ -579,24 +579,40 @@ class _SlateRibbonState extends State<SlateRibbon> {
             // band is a fixed height every group is measured against, and a bar
             // taking eleven of those pixels off the bottom would shorten every
             // group by them whether or not there was anything to scroll.
-            child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: _Sideways(
-                    controller: _band,
-                    child: body?.call(context) ?? const SizedBox.shrink(),
+            //
+            // Thinner than the others for the same reason: at their width it
+            // lay across the captions, and a caption is what says which group
+            // is half out of sight. The wheel scrolls the band from anywhere
+            // on it, so nobody depends on catching this.
+            //
+            // And told when the band's extent changes. A controller speaks up
+            // when its offset moves and not for this, so the bar went on
+            // promising more band on a tab that fits its window.
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                setState(() {});
+                return false;
+              },
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: _Sideways(
+                      controller: _band,
+                      child: body?.call(context) ?? const SizedBox.shrink(),
+                    ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SlateScrollbar.forController(
-                    axis: Axis.horizontal,
-                    controller: _band,
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SlateScrollbar.forController(
+                      axis: Axis.horizontal,
+                      controller: _band,
+                      thickness: 7,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
       ],

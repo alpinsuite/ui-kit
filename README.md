@@ -67,6 +67,7 @@ cd example && flutter run -d linux
 | `SlateIcons` / `SlateIcon` | A thin icon set drawn as paths on a 16-unit grid — no font, no asset, takes its colour from the caller |
 | `SlateMenuBar` / `SlateMenuButton` / `SlateMenuItem` / `SlateSubmenu` / `SlateMenuSeparator` | An application menu that switches on hover the way a menu bar should |
 | `SlateSelect` | A value picker that reads as text until you reach for it |
+| `SlateCombo` | A select whose value can be typed as well |
 | `SlateButton` / `SlateIconButton` / `SlateCheckbox` / `SlateSegmented` / `SlateSlider` / `SlateField` / `SlateSeparator` | The controls a toolbar and a dialog need |
 | `SlateDialog` / `SlateLabeledField` | A dialog drawn as a popover rather than a Material card |
 

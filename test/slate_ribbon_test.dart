@@ -914,6 +914,37 @@ void main() {
         );
       });
 
+      testWidgets('and takes it away again when nothing is out of sight', (
+        tester,
+      ) async {
+        final Finder thumb = find.descendant(
+          of: find.byType(SlateScrollbar),
+          matching: find.byType(DecoratedBox),
+        );
+        Widget at(double width) => wrap(
+          SizedBox(
+            width: width,
+            child: SlateRibbon(
+              selectedId: 'home',
+              onSelected: (_) {},
+              tabs: <SlateRibbonTab>[
+                SlateRibbonTab(
+                  id: 'home',
+                  label: 'Home',
+                  body: (_) => const SizedBox(width: 400),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpWidget(at(200));
+        await tester.pumpAndSettle();
+        expect(thumb, findsOneWidget);
+        await tester.pumpWidget(at(600));
+        await tester.pumpAndSettle();
+        expect(thumb, findsNothing);
+      });
+
       testWidgets('the scrollbar does not shorten the band', (tester) async {
         // It is laid over the band, not under it. A bar taking its thickness
         // out of the layout would shorten every group by that much whether or

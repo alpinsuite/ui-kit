@@ -23,7 +23,7 @@ class SlateMetrics {
     this.ribbonHeight = 92,
     this.ribbonButtonHeight = 64,
     this.ribbonButtonMinWidth = 48,
-    this.ribbonButtonMaxWidth = 96,
+    this.ribbonButtonMaxWidth = 112,
     this.ribbonSplitActionHeight = 40,
     this.ribbonSplitChevronSize = 10,
     this.ribbonLauncherSize = 16,

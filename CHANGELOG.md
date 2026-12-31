@@ -12,6 +12,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Enter presses a `SlateDialog`'s primary action.** It did nothing, in every
   dialog. A field with its own `onSubmitted`, and a control that has been tabbed
   to, keep the key.
+- `SlateCombo`, a select whose value can be typed as well as chosen: for a font
+  size, where the list holds the usual ones and the field takes any.
 - **Menus work from the keyboard**: menu bars, submenus, context menus, selects,
   split buttons. Up and down light a row, Enter or Space chooses it, right and
   left go into and out of a submenu or to the next menu in a bar, and F10 opens
@@ -19,8 +21,16 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SlateMenuEscape`, which closes a `MenuAnchor` on Escape wherever the focus
   is. The kit's own menus, selects, split buttons and colour buttons use it.
 
+### Changed
+
+- `SlateMetrics.ribbonButtonMaxWidth` is 112, from 96. Two lines of 96 held the
+  English names and cut off the longer French and German ones.
+
 ### Fixed
 
+- A ribbon too wide for its window hid its groups' captions behind the
+  scrollbar. The bar is thinner there, and no longer stays behind on a tab
+  that fits.
 - The arrow keys and Enter went to whatever had the focus behind an open menu:
   a caret moved, or a button in a toolbar was reached and pressed.
 - **Escape did not close a menu opened with the pointer.** The focus stays where
