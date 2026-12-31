@@ -28,6 +28,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A context menu is as wide as its longest row, and scrolls when the window is
+  too short for it. `width` is now the least it will be; longer rows were cut.
 - `SlateStatusBar` gives its read-outs all the room the controls leave. They had
   half of it, so a count was cut off beside an empty gap.
 - A ribbon too wide for its window hid its groups' captions behind the

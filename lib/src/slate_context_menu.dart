@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -47,6 +48,8 @@ class SlateContextMenuItem {
 /// the right — a menu opened near an edge that spills off it is a menu whose
 /// last item cannot be reached, and the last item is often the destructive one.
 ///
+/// [width] is the least it will be. A longer row makes it wider.
+///
 /// Returns when the menu closes, whether by a choice, a click outside or
 /// Escape.
 Future<void> showSlateContextMenu({
@@ -70,15 +73,6 @@ Future<void> showSlateContextMenu({
 
   entry = OverlayEntry(
     builder: (overlayContext) {
-      final size = MediaQuery.sizeOf(overlayContext);
-      final height = _heightOf(items, theme);
-      final left = globalPosition.dx + width > size.width
-          ? (size.width - width - 4).clamp(0.0, size.width)
-          : globalPosition.dx;
-      final top = globalPosition.dy + height > size.height
-          ? (size.height - height - 4).clamp(0.0, size.height)
-          : globalPosition.dy;
-
       return Stack(
         children: <Widget>[
           // The barrier. Opaque so the click that dismisses the menu does not
@@ -90,10 +84,8 @@ Future<void> showSlateContextMenu({
               onSecondaryTap: close,
             ),
           ),
-          Positioned(
-            left: left,
-            top: top,
-            width: width,
+          CustomSingleChildLayout(
+            delegate: _AtPoint(globalPosition, minWidth: width),
             child: _Panel(
               theme: theme,
               items: items,
@@ -113,12 +105,38 @@ Future<void> showSlateContextMenu({
   return completer.future;
 }
 
-double _heightOf(List<SlateContextMenuItem> items, SlateThemeData theme) {
-  var height = theme.metrics.radius * 2;
-  for (final item in items) {
-    height += item.isSeparator ? 5 : theme.metrics.rowHeight;
+/// Puts the menu at a point, or back inside the window when it does not fit.
+class _AtPoint extends SingleChildLayoutDelegate {
+  const _AtPoint(this.point, {required this.minWidth});
+
+  final Offset point;
+  final double minWidth;
+
+  static const double _margin = 4;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final room = constraints.deflate(const EdgeInsets.all(_margin));
+    return BoxConstraints(
+      minWidth: math.min(minWidth, room.maxWidth),
+      maxWidth: room.maxWidth,
+      maxHeight: room.maxHeight,
+    );
   }
-  return height;
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    double fit(double at, double length, double room) =>
+        at + length > room ? math.max(0, room - length - _margin) : at;
+    return Offset(
+      fit(point.dx, childSize.width, size.width),
+      fit(point.dy, childSize.height, size.height),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_AtPoint old) =>
+      old.point != point || old.minWidth != minWidth;
 }
 
 class _Panel extends StatefulWidget {
@@ -173,35 +191,41 @@ class _PanelState extends State<_Panel> {
               decoration: theme.popoverDecoration,
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: theme.metrics.radius),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SlateMenuEscape(
-                      controller: _rows,
-                      onClose: widget.onDismiss,
-                    ),
-                    for (final item in widget.items)
-                      if (item.isSeparator)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Container(
-                            height: 1,
-                            color: theme.palette.separator,
-                          ),
-                        )
-                      else
-                        SlateMenuItem(
-                          label: item.label,
-                          shortcut: item.shortcut,
-                          // Closing first is the point: the menu must not still
-                          // be covering the row it is about to change.
-                          onPressed: item.onPressed == null
-                              ? null
-                              : () => widget.onChosen(item),
-                          closesMenu: false,
+                // As wide as its longest row, which another language makes longer,
+                // and scrolled in a window too short for it.
+                child: SingleChildScrollView(
+                  child: IntrinsicWidth(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SlateMenuEscape(
+                          controller: _rows,
+                          onClose: widget.onDismiss,
                         ),
-                  ],
+                        for (final item in widget.items)
+                          if (item.isSeparator)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Container(
+                                height: 1,
+                                color: theme.palette.separator,
+                              ),
+                            )
+                          else
+                            SlateMenuItem(
+                              label: item.label,
+                              shortcut: item.shortcut,
+                              // Closing first is the point: the menu must not still
+                              // be covering the row it is about to change.
+                              onPressed: item.onPressed == null
+                                  ? null
+                                  : () => widget.onChosen(item),
+                              closesMenu: false,
+                            ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

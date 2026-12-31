@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
@@ -125,6 +126,47 @@ void main() {
     final last = tester.getRect(find.text('Three'));
     expect(last.bottom, lessThanOrEqualTo(size.height));
     expect(last.right, lessThanOrEqualTo(size.width));
+  });
+
+  testWidgets('a long row widens the menu, rather than being cut', (
+    tester,
+  ) async {
+    const long = 'A longer name than most of them';
+    await openMenu(
+      tester,
+      items: const <SlateContextMenuItem>[
+        SlateContextMenuItem(label: 'One'),
+        SlateContextMenuItem(label: long, shortcut: 'Ctrl+Shift+V'),
+      ],
+    );
+    final text = tester.renderObject<RenderParagraph>(find.text(long));
+    expect(text.size.width, text.getMaxIntrinsicWidth(double.infinity));
+    expect(
+      tester.getRect(find.text(long)).right,
+      lessThan(tester.getRect(find.text('Ctrl+Shift+V')).left),
+    );
+  });
+
+  testWidgets('more rows than the window holds can be scrolled to', (
+    tester,
+  ) async {
+    await openMenu(
+      tester,
+      items: <SlateContextMenuItem>[
+        for (var i = 0; i < 60; i++)
+          SlateContextMenuItem(label: 'Row $i', onPressed: () {}),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(tester.getRect(find.text('Row 59')).top, greaterThan(size.height));
+    // Up from the first is the last.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Row 59')).bottom,
+      lessThanOrEqualTo(size.height),
+    );
   });
 
   testWidgets('the future completes when the menu closes', (tester) async {
