@@ -91,7 +91,8 @@ class _SlateSelectState<T> extends State<SlateSelect<T>> {
       child: MenuAnchor(
         controller: _controller,
         childFocusNode: _trigger,
-        style: slateMenuStyle(theme),
+        style: _listStyle(theme),
+        onOpen: () => _showCurrent(_controller),
         alignmentOffset: const Offset(0, 4),
         menuChildren: <Widget>[
           SlateMenuEscape(controller: _controller),
@@ -183,6 +184,7 @@ class SlateCombo<T> extends StatefulWidget {
     required this.onChanged,
     this.width = 46,
     this.inputFormatters,
+    this.completes = false,
     super.key,
   });
 
@@ -200,6 +202,10 @@ class SlateCombo<T> extends StatefulWidget {
   final double width;
 
   final List<TextInputFormatter>? inputFormatters;
+
+  /// Whether typing the beginning of a value writes the rest of it, selected,
+  /// so that going on typing goes over it. For a long list of names.
+  final bool completes;
 
   @override
   State<SlateCombo<T>> createState() => _SlateComboState<T>();
@@ -237,6 +243,7 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
 
   void _onFocus() {
     if (_focus.hasFocus) {
+      _typed = '';
       _text.selection = TextSelection(
         baseOffset: 0,
         extentOffset: _text.text.length,
@@ -245,6 +252,31 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
       _settle();
     }
     setState(() {});
+  }
+
+  /// What has been typed, without what was written after it.
+  String _typed = '';
+
+  void _onTyped(String text) {
+    // Something taken away is not to be put straight back.
+    final grew = text.length > _typed.length;
+    _typed = text;
+    if (!widget.completes || !grew) return;
+    if (_text.selection.extentOffset != text.length) return;
+    if (_text.value.composing.isValid) return;
+    final begun = text.toLowerCase();
+    for (final value in widget.values) {
+      final label = widget.labelOf(value);
+      if (!label.toLowerCase().startsWith(begun)) continue;
+      _text.value = TextEditingValue(
+        text: label,
+        selection: TextSelection(
+          baseOffset: text.length,
+          extentOffset: label.length,
+        ),
+      );
+      return;
+    }
   }
 
   /// Takes what is typed for the value, or puts the value back.
@@ -277,6 +309,8 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
         _leave();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowUp:
+        // From what is typed, which is where the list is to begin.
+        setState(() {});
         _controller.open();
         return KeyEventResult.handled;
     }
@@ -298,14 +332,19 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
       child: MenuAnchor(
         controller: _controller,
         childFocusNode: _focus,
-        style: slateMenuStyle(theme),
+        style: _listStyle(theme),
+        onOpen: () => _showCurrent(_controller),
         alignmentOffset: const Offset(0, 4),
         menuChildren: <Widget>[
           SlateMenuEscape(controller: _controller),
           for (final value in widget.values)
             _SelectRow(
               label: widget.labelOf(value),
-              selected: value == widget.value,
+              selected:
+                  value ==
+                  (_focus.hasFocus
+                      ? widget.parse(_text.text) ?? widget.value
+                      : widget.value),
               onPressed: () => _choose(value),
             ),
         ],
@@ -352,6 +391,7 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
                         ),
                         // Left to itself it gives the focus to nobody at all.
                         onEditingComplete: () {},
+                        onChanged: _onTyped,
                         onSubmitted: (_) {
                           _settle();
                           _leave();
@@ -388,6 +428,18 @@ class _SlateComboState<T> extends State<SlateCombo<T>> {
     );
   }
 }
+
+/// As tall as a list can be and still hang from its control: longer than the
+/// window, it was put over the control and the toolbar with it.
+MenuStyle _listStyle(SlateThemeData theme) => slateMenuStyle(theme).copyWith(
+  maximumSize: const WidgetStatePropertyAll<Size>(Size(double.infinity, 360)),
+);
+
+/// Once the rows are laid out, which is after the frame that opens them.
+void _showCurrent(MenuController controller) =>
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (controller.isOpen) SlateMenuRows.of(controller).showCurrent();
+    });
 
 /// A row in the value list. Tighter than a menu row: it carries a value, not a
 /// command with a shortcut.
@@ -429,7 +481,7 @@ class _SelectRowState extends State<_SelectRow> with SlateMenuRow<_SelectRow> {
     final theme = context.slate;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => onPointerEnter(),
+      onHover: (_) => onPointerEnter(),
       onExit: (_) => onPointerExit(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

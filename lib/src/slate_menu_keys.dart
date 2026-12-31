@@ -51,6 +51,14 @@ class SlateMenuRows {
     _show(rows[to]);
   }
 
+  /// Scrolls to the row that says what is chosen now, for a list that has just
+  /// been opened. It is not lit: nobody has gone to it yet.
+  void showCurrent() {
+    final row = _rows.where((row) => row.isCurrent).firstOrNull;
+    if (row == null) return;
+    Scrollable.ensureVisible(row.context, alignment: 0.5);
+  }
+
   void moveToEnd({required bool last}) {
     final rows = _choices;
     if (rows.isNotEmpty) _show(last ? rows.last : rows.first);
@@ -92,6 +100,9 @@ mixin SlateMenuRow<T extends StatefulWidget> on State<T> {
   /// Whether to draw this as the row that would be chosen.
   bool get isLit => identical(_menu?.lit, this);
 
+  /// For a `MouseRegion`'s `onHover`, and not its `onEnter`: a menu that opens,
+  /// or scrolls, under a pointer at rest puts a row there that nobody pointed
+  /// at, and Enter would choose it.
   void onPointerEnter() => _menu?.lit = this;
 
   void onPointerExit() {

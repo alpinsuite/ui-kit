@@ -89,6 +89,31 @@ void main() {
       expect(acted, 1);
     });
 
+    testWidgets('a long list hangs from it, open at the current value', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SlateSelect<int>(
+              value: 80,
+              values: <int>[for (var i = 0; i < 100; i++) i],
+              labelOf: (value) => 'Row $value',
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      final select = find.byType(SlateSelect<int>);
+      await tester.tap(select);
+      await tester.pumpAndSettle();
+      final current = tester.getRect(find.text('Row 80').last);
+      final box = tester.getRect(select);
+      expect(current.top, greaterThan(box.bottom));
+      expect(current.bottom, lessThan(box.bottom + 370));
+    });
+
     testWidgets('lists its values when opened', (tester) async {
       await tester.pumpWidget(build(onChanged: (_) {}));
 

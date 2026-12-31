@@ -21,6 +21,8 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SlateSelect.styleOf`, `onSecondaryTap` and `actions`: a list whose rows are
   each written in a style of their own, can be right-clicked, and has commands
   under them.
+- `SlateCombo.completes`, which writes the rest of a value as its beginning is
+  typed.
 - `SlatePalette.legible`, which makes a colour chosen for another ground readable
   on this one.
 - `SlateMenuEscape`, which closes a `MenuAnchor` on Escape wherever the focus
@@ -28,12 +30,16 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The list of a `SlateSelect` or a `SlateCombo` is 360 high at the most, and
+  opens with the current value in view.
 - A `SlateSelect` with a `minWidth` has its chevron at the end of it.
 - `SlateMetrics.ribbonButtonMaxWidth` is 112, from 96. Two lines of 96 held the
   English names and cut off the longer French and German ones.
 
 ### Fixed
 
+- A menu that opened under a resting pointer lit the row there, and Enter chose
+  it. The pointer lights a row by moving on it.
 - A context menu is as wide as its longest row, and scrolls when the window is
   too short for it. `width` is now the least it will be; longer rows were cut.
 - `SlateStatusBar` gives its read-outs all the room the controls leave. They had

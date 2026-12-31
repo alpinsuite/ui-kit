@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,75 @@ void main() {
     (tester.element(find.byType(StatefulBuilder)) as StatefulElement)
         .markNeedsBuild();
     await tester.pumpAndSettle();
+    expect(shown(tester), '8');
+  });
+
+  testWidgets('writes the rest of a name that is begun', (tester) async {
+    String? got;
+    await tester.pumpWidget(
+      wrap(
+        SlateCombo<String>(
+          value: 'Arial',
+          values: const <String>['Arial', 'Garamond', 'Georgia', 'Georgia Pro'],
+          labelOf: (v) => v,
+          parse: (text) => text,
+          completes: true,
+          width: 120,
+          onChanged: (v) => got = v,
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    TextEditingController text() =>
+        tester.widget<EditableText>(field).controller;
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'g');
+    expect(text().text, 'Garamond');
+    expect(text().selection.textInside(text().text), 'aramond');
+    await tester.enterText(field, 'ge');
+    expect(text().text, 'Georgia');
+    // Taken away again, it stays away.
+    await tester.enterText(field, 'ge');
+    expect(text().text, 'ge');
+    await tester.enterText(field, 'geo');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(got, 'Georgia');
+  });
+
+  testWidgets('a pointer at rest under the list chooses nothing', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.tap(find.byType(EditableText));
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    // Where the last row is going to be.
+    await mouse.addPointer(
+      location:
+          tester.getBottomLeft(find.byType(SlateCombo<num>)) +
+          const Offset(20, 70),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getRect(find.text('24'))
+          .inflate(20)
+          .contains(
+            tester.getBottomLeft(find.byType(SlateCombo<num>)) +
+                const Offset(20, 70),
+          ),
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // From 12, which it is, to the one above.
     expect(shown(tester), '8');
   });
 }

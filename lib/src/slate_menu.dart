@@ -489,7 +489,7 @@ class _SlateMenuItemState extends State<SlateMenuItem>
         : theme.palette.inkDim.withValues(alpha: 0.55);
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => onPointerEnter(),
+      onHover: (_) => onPointerEnter(),
       onExit: (_) => onPointerExit(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
