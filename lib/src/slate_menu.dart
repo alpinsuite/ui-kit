@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'slate_icons.dart';
+import 'slate_menu_keys.dart';
 import 'slate_theme.dart';
 
 /// Gives the rows inside a menu a way to close the menu they are in, and every
@@ -60,29 +61,45 @@ MenuStyle slateMenuStyle(SlateThemeData theme) {
   );
 }
 
-/// Closes a menu on Escape, wherever the focus is.
+/// Gives an open menu the keyboard, wherever the focus is.
+///
+/// Escape closes it, the up and down arrows light its rows and Enter chooses the
+/// lit one; the right arrow goes into a submenu and the left out of it, and in a
+/// [SlateMenuBar] they go to the menus either side.
 ///
 /// Goes among a [MenuAnchor]'s `menuChildren`, takes no room, and works for as
 /// long as the panel is showing. It exists because opening a menu with the
 /// pointer deliberately leaves the focus where it was — in a document, usually
-/// — so the key goes there and `MenuAnchor`'s own Escape never sees it.
+/// — so the keys go there and `MenuAnchor` never sees them.
 ///
 /// Handled before the focus tree rather than beside it: the same Escape must
-/// not also cancel whatever the document was in the middle of.
+/// not also cancel whatever the document was in the middle of, nor the same
+/// arrow move its caret.
 class SlateMenuEscape extends StatefulWidget {
-  const SlateMenuEscape({required this.controller, super.key});
+  const SlateMenuEscape({required this.controller, this.onClose, super.key});
 
   final MenuController controller;
+
+  /// What closes the menu, for one that no [MenuAnchor] opened.
+  final VoidCallback? onClose;
 
   @override
   State<SlateMenuEscape> createState() => _SlateMenuEscapeState();
 }
 
 class _SlateMenuEscapeState extends State<SlateMenuEscape> {
+  _MenuBarCoordinator? _bar;
+
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bar = SlateMenuBar._maybeOf(context);
   }
 
   @override
@@ -91,11 +108,71 @@ class _SlateMenuEscapeState extends State<SlateMenuEscape> {
     super.dispose();
   }
 
+  void _close() =>
+      widget.onClose == null ? widget.controller.close() : widget.onClose!();
+
   KeyEventResult _onKey(KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.escape) {
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (event is KeyDownEvent) _close();
+      return KeyEventResult.handled;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed) {
       return KeyEventResult.ignored;
     }
-    if (event is KeyDownEvent) widget.controller.close();
+
+    // The innermost menu that has a lit row is the one being used.
+    var rows = SlateMenuRows.of(widget.controller);
+    // A panel with something else in it, such as a grid of colours.
+    if (rows.isEmpty) return KeyEventResult.ignored;
+    MenuController? inner;
+    while (true) {
+      final next = rows.lit?.submenu;
+      if (next == null || !next.isOpen) break;
+      final deeper = SlateMenuRows.of(next);
+      if (deeper.lit == null) break;
+      inner = next;
+      rows = deeper;
+    }
+
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowDown:
+        rows.move(down: true);
+      case LogicalKeyboardKey.arrowUp:
+        rows.move(down: false);
+      case LogicalKeyboardKey.home:
+        rows.moveToEnd(last: false);
+      case LogicalKeyboardKey.end:
+        rows.moveToEnd(last: true);
+      case LogicalKeyboardKey.arrowRight:
+        if (rows.lit?.submenu != null) {
+          rows.lit!.choose();
+        } else {
+          _bar?.step(widget.controller, 1);
+        }
+      case LogicalKeyboardKey.arrowLeft:
+        if (inner != null) {
+          rows.lit = null;
+          inner.close();
+        } else {
+          _bar?.step(widget.controller, -1);
+        }
+      case LogicalKeyboardKey.enter ||
+          LogicalKeyboardKey.numpadEnter ||
+          LogicalKeyboardKey.space:
+        // Held down, it would choose again from whatever choosing opened.
+        if (event is! KeyDownEvent) break;
+        final lit = rows.lit;
+        lit == null ? _close() : lit.choose();
+      case LogicalKeyboardKey.tab:
+        // Nowhere to go: the focus behind the menu is not in use.
+        break;
+      default:
+        return KeyEventResult.ignored;
+    }
     return KeyEventResult.handled;
   }
 
@@ -103,12 +180,20 @@ class _SlateMenuEscapeState extends State<SlateMenuEscape> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// Lights the first row of a menu that has just been opened, once it has rows.
+void _lightFirst(MenuController menu) =>
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (menu.isOpen) SlateMenuRows.of(menu).moveToEnd(last: false);
+    });
+
 /// A row of top-level menus that behave as one bar.
 ///
 /// Without the shared state, each menu would be an island: opening File and
 /// then sliding onto Edit would do nothing until you clicked again. Every menu
 /// bar on every desktop follows the pointer once one of them is open, and an
 /// application menu that does not feels broken long before anyone can say why.
+///
+/// F10 opens the first menu, which is how it is reached without a pointer.
 class SlateMenuBar extends StatefulWidget {
   const SlateMenuBar({required this.children, super.key});
 
@@ -124,6 +209,38 @@ class SlateMenuBar extends StatefulWidget {
 
 class _MenuBarCoordinator {
   MenuController? _open;
+
+  /// Every menu in the bar, with something to tell where it is.
+  final Map<MenuController, BuildContext> menus =
+      <MenuController, BuildContext>{};
+
+  List<MenuController> get _inOrder {
+    double left(BuildContext context) {
+      final box = context.findRenderObject();
+      return box is RenderBox && box.hasSize
+          ? box.localToGlobal(Offset.zero).dx
+          : 0;
+    }
+
+    return menus.keys.toList()
+      ..sort((a, b) => left(menus[a]!).compareTo(left(menus[b]!)));
+  }
+
+  /// Opens the menu [by] places along from [from], going round at the ends.
+  void step(MenuController from, int by) {
+    final all = _inOrder;
+    final at = all.indexOf(from);
+    if (at < 0 || all.length < 2) return;
+    final next = all[(at + by) % all.length]..open();
+    _lightFirst(next);
+  }
+
+  void openFirst() {
+    final all = _inOrder;
+    if (all.isEmpty) return;
+    all.first.open();
+    _lightFirst(all.first);
+  }
 
   /// True while any menu in the bar is showing, which is what turns hovering
   /// into a menu switch.
@@ -141,6 +258,34 @@ class _MenuBarCoordinator {
 
 class _SlateMenuBarState extends State<SlateMenuBar> {
   final _MenuBarCoordinator _coordinator = _MenuBarCoordinator();
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.f10 ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        // Behind a dialog, the bar is out of reach of the pointer too.
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.ignored;
+    }
+    final open = _coordinator._open;
+    open == null ? _coordinator.openFirst() : open.close();
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +323,23 @@ class SlateMenuButton extends StatefulWidget {
 class _SlateMenuButtonState extends State<SlateMenuButton> {
   final MenuController _controller = MenuController();
   bool _open = false;
+  _MenuBarCoordinator? _bar;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bar = SlateMenuBar._maybeOf(context);
+    if (identical(bar, _bar)) return;
+    _bar?.menus.remove(_controller);
+    _bar = bar;
+    bar?.menus[_controller] = context;
+  }
+
+  @override
+  void dispose() {
+    _bar?.menus.remove(_controller);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -303,8 +465,20 @@ class SlateMenuItem extends StatefulWidget {
   State<SlateMenuItem> createState() => _SlateMenuItemState();
 }
 
-class _SlateMenuItemState extends State<SlateMenuItem> {
-  bool _hover = false;
+class _SlateMenuItemState extends State<SlateMenuItem>
+    with SlateMenuRow<SlateMenuItem> {
+  @override
+  MenuController? menuOf(BuildContext context) =>
+      SlateMenuScope.maybeOf(context)?.controller;
+
+  @override
+  bool get canChoose => widget.onPressed != null;
+
+  @override
+  void choose() {
+    if (widget.closesMenu) SlateMenuScope.maybeOf(context)?.closeAll();
+    widget.onPressed?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -313,25 +487,18 @@ class _SlateMenuItemState extends State<SlateMenuItem> {
     final ink = enabled
         ? theme.palette.ink
         : theme.palette.inkDim.withValues(alpha: 0.55);
-    final scope = SlateMenuScope.maybeOf(context);
-
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onEnter: (_) => onPointerEnter(),
+      onExit: (_) => onPointerExit(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled
-            ? () {
-                if (widget.closesMenu) scope?.closeAll();
-                widget.onPressed!();
-              }
-            : null,
+        onTap: enabled ? choose : null,
         child: Container(
           height: theme.metrics.rowHeight,
           constraints: const BoxConstraints(minWidth: 176),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          color: _hover && enabled
+          color: isLit && enabled
               ? theme.palette.selected
               : const Color(0x00000000),
           child: Row(
@@ -408,6 +575,7 @@ class _SlateSubmenuState extends State<SlateSubmenu> {
         ],
         builder: (context, controller, _) => _SubmenuRow(
           label: widget.label,
+          opens: controller,
           onEnter: controller.open,
           // Not a toggle. The pointer had to enter the row to click it, and
           // entering already opened the panel — so toggling closed it under
@@ -422,11 +590,13 @@ class _SlateSubmenuState extends State<SlateSubmenu> {
 class _SubmenuRow extends StatefulWidget {
   const _SubmenuRow({
     required this.label,
+    required this.opens,
     required this.onEnter,
     required this.onTap,
   });
 
   final String label;
+  final MenuController opens;
   final VoidCallback onEnter;
   final VoidCallback onTap;
 
@@ -434,8 +604,21 @@ class _SubmenuRow extends StatefulWidget {
   State<_SubmenuRow> createState() => _SubmenuRowState();
 }
 
-class _SubmenuRowState extends State<_SubmenuRow> {
-  bool _hover = false;
+class _SubmenuRowState extends State<_SubmenuRow>
+    with SlateMenuRow<_SubmenuRow> {
+  /// The nearest scope is the menu this opens; the one it is in is the next out.
+  @override
+  MenuController? menuOf(BuildContext context) =>
+      SlateMenuScope.maybeOf(context)?.parent?.controller;
+
+  @override
+  MenuController get submenu => widget.opens;
+
+  @override
+  void choose() {
+    widget.opens.open();
+    _lightFirst(widget.opens);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -443,12 +626,12 @@ class _SubmenuRowState extends State<_SubmenuRow> {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {
-        setState(() => _hover = true);
+        onPointerEnter();
         // Opening on hover is what makes a menu bar feel quick; a submenu that
         // needs a click reads as broken.
         widget.onEnter();
       },
-      onExit: (_) => setState(() => _hover = false),
+      onExit: (_) => onPointerExit(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
@@ -456,7 +639,7 @@ class _SubmenuRowState extends State<_SubmenuRow> {
           height: theme.metrics.rowHeight,
           constraints: const BoxConstraints(minWidth: 176),
           padding: const EdgeInsets.only(left: 26, right: 10),
-          color: _hover ? theme.palette.selected : const Color(0x00000000),
+          color: isLit ? theme.palette.selected : const Color(0x00000000),
           child: Row(
             children: <Widget>[
               Expanded(child: Text(widget.label, style: theme.textStyle)),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'slate_focus.dart';
 import 'slate_icons.dart';
 import 'slate_menu.dart';
+import 'slate_menu_keys.dart';
 import 'slate_theme.dart';
 
 /// A value picker that reads as text until you reach for it.
@@ -152,27 +153,35 @@ class _SelectRow extends StatefulWidget {
   State<_SelectRow> createState() => _SelectRowState();
 }
 
-class _SelectRowState extends State<_SelectRow> {
-  bool _hover = false;
+class _SelectRowState extends State<_SelectRow> with SlateMenuRow<_SelectRow> {
+  @override
+  MenuController? menuOf(BuildContext context) =>
+      SlateMenuScope.maybeOf(context)?.controller;
+
+  @override
+  bool get isCurrent => widget.selected;
+
+  @override
+  void choose() {
+    SlateMenuScope.maybeOf(context)?.closeAll();
+    widget.onPressed();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.slate;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onEnter: (_) => onPointerEnter(),
+      onExit: (_) => onPointerExit(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          SlateMenuScope.maybeOf(context)?.closeAll();
-          widget.onPressed();
-        },
+        onTap: choose,
         child: Container(
           height: theme.metrics.compactRowHeight,
           constraints: const BoxConstraints(minWidth: 118),
           padding: const EdgeInsets.symmetric(horizontal: 9),
-          color: _hover ? theme.palette.selected : const Color(0x00000000),
+          color: isLit ? theme.palette.selected : const Color(0x00000000),
           child: Row(
             children: <Widget>[
               Expanded(

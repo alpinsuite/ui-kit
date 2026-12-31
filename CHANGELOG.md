@@ -12,11 +12,17 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Enter presses a `SlateDialog`'s primary action.** It did nothing, in every
   dialog. A field with its own `onSubmitted`, and a control that has been tabbed
   to, keep the key.
+- **Menus work from the keyboard**: menu bars, submenus, context menus, selects,
+  split buttons. Up and down light a row, Enter or Space chooses it, right and
+  left go into and out of a submenu or to the next menu in a bar, and F10 opens
+  the bar. `SlateMenuRow` gives the same to a row of the application's own.
 - `SlateMenuEscape`, which closes a `MenuAnchor` on Escape wherever the focus
   is. The kit's own menus, selects, split buttons and colour buttons use it.
 
 ### Fixed
 
+- The arrow keys and Enter went to whatever had the focus behind an open menu:
+  a caret moved, or a button in a toolbar was reached and pressed.
 - **Escape did not close a menu opened with the pointer.** The focus stays where
   it was, so the key never reached the menu.
 - Clicking a submenu's row closed the submenu that hovering it had just opened.

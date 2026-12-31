@@ -45,6 +45,7 @@ export 'src/slate_dialog.dart';
 export 'src/slate_focus.dart';
 export 'src/slate_icons.dart';
 export 'src/slate_menu.dart';
+export 'src/slate_menu_keys.dart';
 export 'src/slate_metrics.dart';
 export 'src/slate_palette.dart';
 export 'src/slate_panel.dart';

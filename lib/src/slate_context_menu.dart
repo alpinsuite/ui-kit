@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'slate_icons.dart';
 import 'slate_menu.dart';
@@ -142,6 +141,9 @@ class _Panel extends StatefulWidget {
 class _PanelState extends State<_Panel> {
   final FocusNode _focus = FocusNode(debugLabel: 'context menu');
 
+  /// Opens nothing: it is what the rows and the keys find each other by.
+  final MenuController _rows = MenuController();
+
   @override
   void initState() {
     super.initState();
@@ -160,47 +162,47 @@ class _PanelState extends State<_Panel> {
 
     return SlateTheme(
       data: theme,
-      child: Focus(
-        focusNode: _focus,
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.escape) {
-            widget.onDismiss();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Material(
-          type: MaterialType.transparency,
-          child: DecoratedBox(
-            decoration: theme.popoverDecoration,
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: theme.metrics.radius),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (final item in widget.items)
-                    if (item.isSeparator)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Container(
-                          height: 1,
-                          color: theme.palette.separator,
+      child: SlateMenuScope(
+        controller: _rows,
+        parent: null,
+        child: Focus(
+          focusNode: _focus,
+          child: Material(
+            type: MaterialType.transparency,
+            child: DecoratedBox(
+              decoration: theme.popoverDecoration,
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: theme.metrics.radius),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SlateMenuEscape(
+                      controller: _rows,
+                      onClose: widget.onDismiss,
+                    ),
+                    for (final item in widget.items)
+                      if (item.isSeparator)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Container(
+                            height: 1,
+                            color: theme.palette.separator,
+                          ),
+                        )
+                      else
+                        SlateMenuItem(
+                          label: item.label,
+                          shortcut: item.shortcut,
+                          // Closing first is the point: the menu must not still
+                          // be covering the row it is about to change.
+                          onPressed: item.onPressed == null
+                              ? null
+                              : () => widget.onChosen(item),
+                          closesMenu: false,
                         ),
-                      )
-                    else
-                      SlateMenuItem(
-                        label: item.label,
-                        shortcut: item.shortcut,
-                        // Closing first is the point: the menu must not still
-                        // be covering the row it is about to change.
-                        onPressed: item.onPressed == null
-                            ? null
-                            : () => widget.onChosen(item),
-                        closesMenu: false,
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
