@@ -1,5 +1,4 @@
-import 'dart:ui' show Brightness, Color;
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
 
@@ -127,6 +126,42 @@ void main() {
         luminance(SlatePalette.light.separator),
         greaterThan(luminance(SlatePalette.light.border)),
       );
+    });
+  });
+
+  group('legible', () {
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05;
+      final y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    test('leaves a colour that reads alone', () {
+      const navy = Color(0xFF0F4761);
+      expect(SlatePalette.legible(navy, on: const Color(0xFFFFFFFF)), navy);
+    });
+
+    test('makes any colour readable on either popover, in its own hue', () {
+      for (final palette in <SlatePalette>[
+        SlatePalette.dark,
+        SlatePalette.light,
+      ]) {
+        for (final ink in <Color>[
+          const Color(0xFF0F4761),
+          const Color(0xFF000000),
+          const Color(0xFFFFFFFF),
+          const Color(0xFFFFFF00),
+          const Color(0xFF808080),
+          const Color(0xFFC00000),
+        ]) {
+          final got = SlatePalette.legible(ink, on: palette.popover);
+          expect(contrast(got, palette.popover), greaterThanOrEqualTo(4.5));
+          expect(
+            HSLColor.fromColor(got).hue,
+            closeTo(HSLColor.fromColor(ink).hue, 2),
+          );
+        }
+      }
     });
   });
 }

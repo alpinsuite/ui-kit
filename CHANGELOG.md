@@ -18,11 +18,17 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   split buttons. Up and down light a row, Enter or Space chooses it, right and
   left go into and out of a submenu or to the next menu in a bar, and F10 opens
   the bar. `SlateMenuRow` gives the same to a row of the application's own.
+- `SlateSelect.styleOf`, `onSecondaryTap` and `actions`: a list whose rows are
+  each written in a style of their own, can be right-clicked, and has commands
+  under them.
+- `SlatePalette.legible`, which makes a colour chosen for another ground readable
+  on this one.
 - `SlateMenuEscape`, which closes a `MenuAnchor` on Escape wherever the focus
   is. The kit's own menus, selects, split buttons and colour buttons use it.
 
 ### Changed
 
+- A `SlateSelect` with a `minWidth` has its chevron at the end of it.
 - `SlateMetrics.ribbonButtonMaxWidth` is 112, from 96. Two lines of 96 held the
   English names and cut off the longer French and German ones.
 

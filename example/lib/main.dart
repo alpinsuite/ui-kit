@@ -54,6 +54,7 @@ class _GalleryState extends State<_Gallery> {
   bool _antialias = true;
   bool _grid = false;
   String _cap = 'Round';
+  String _weight = 'Regular';
   String _mode = 'Fill';
   double _size = 12;
   String _lastCommand = 'nothing yet';
@@ -948,6 +949,34 @@ class _GalleryState extends State<_Gallery> {
         labelOf: (value) => value,
         minWidth: 74,
         onChanged: (value) => setState(() => _cap = value),
+      ),
+      SlateSeparator(vertical: true, inset: theme.metrics.gap),
+      const SizedBox(width: 4),
+      // Rows in a style of their own, and a command under them.
+      SlateSelect<String>(
+        value: _weight,
+        values: const <String>['Light', 'Regular', 'Bold'],
+        labelOf: (value) => value,
+        minWidth: 74,
+        styleOf: (value) => TextStyle(
+          fontSize: 15,
+          color: SlatePalette.legible(
+            const Color(0xFF0F4761),
+            on: theme.palette.popover,
+          ),
+          fontWeight: switch (value) {
+            'Light' => FontWeight.w300,
+            'Bold' => FontWeight.w700,
+            _ => FontWeight.w400,
+          },
+        ),
+        actions: <Widget>[
+          SlateMenuItem(
+            label: 'Reset',
+            onPressed: () => setState(() => _weight = 'Regular'),
+          ),
+        ],
+        onChanged: (value) => setState(() => _weight = value),
       ),
       SlateSeparator(vertical: true, inset: theme.metrics.gap),
       const SizedBox(width: 4),

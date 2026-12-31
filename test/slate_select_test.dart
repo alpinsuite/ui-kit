@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slate_ui/slate_ui.dart';
 
@@ -44,6 +46,47 @@ void main() {
         decorationOf(tester, find.byType(SlateSelect<String>)).color,
         SlatePalette.dark.hover,
       );
+    });
+
+    testWidgets('writes a row in its own style, and tells of a right-click', (
+      tester,
+    ) async {
+      String? told;
+      var acted = 0;
+      await tester.pumpWidget(
+        wrap(
+          SlateSelect<String>(
+            value: 'Small',
+            values: const <String>['Small', 'Large'],
+            labelOf: (option) => option,
+            styleOf: (option) =>
+                TextStyle(fontSize: option == 'Large' ? 30 : 9),
+            onSecondaryTap: (option, at) => told = option,
+            actions: <Widget>[
+              SlateMenuItem(label: 'Other…', onPressed: () => acted++),
+            ],
+            onChanged: (_) => fail('a right-click chooses nothing'),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(SlateSelect<String>));
+      await tester.pumpAndSettle();
+
+      final large = find.text('Large');
+      expect(tester.widget<Text>(large).style!.fontSize, 30);
+      expect(tester.getSize(large).height, greaterThanOrEqualTo(30));
+
+      await tester.tap(large, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(told, 'Large');
+      expect(large, findsNothing);
+
+      await tester.tap(find.byType(SlateSelect<String>));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(acted, 1);
     });
 
     testWidgets('lists its values when opened', (tester) async {

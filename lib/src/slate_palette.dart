@@ -1,6 +1,7 @@
-import 'dart:ui' show Brightness, Color;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 /// Every colour the kit draws with.
 ///
@@ -133,6 +134,34 @@ class SlatePalette {
     shadow: Color(0x21161C24),
     brightness: Brightness.light,
   );
+
+  /// [ink], made lighter or darker until it can be read on the ground [on].
+  ///
+  /// For a colour that was chosen with another ground in mind, such as a
+  /// document's, which is dark because paper is white. It keeps its hue, and is
+  /// left alone where it already reads.
+  static Color legible(Color ink, {required Color on, double contrast = 4.5}) {
+    final under = on.computeLuminance();
+    bool reads(Color color) {
+      final over = color.computeLuminance();
+      return (math.max(over, under) + 0.05) / (math.min(over, under) + 0.05) >=
+          contrast;
+    }
+
+    // The way with more room to go: at this luminance black and white are as
+    // far off as each other.
+    final lighter = under < 0.179;
+    final hsl = HSLColor.fromColor(ink);
+    for (var step = 0; step <= 20; step++) {
+      final color = hsl
+          .withLightness(
+            hsl.lightness + ((lighter ? 1 : 0) - hsl.lightness) * step / 20,
+          )
+          .toColor();
+      if (step == 0 ? reads(ink) : reads(color)) return step == 0 ? ink : color;
+    }
+    return lighter ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+  }
 
   SlatePalette copyWith({Color? accent, Color? onAccent}) {
     return SlatePalette(

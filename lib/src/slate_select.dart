@@ -21,6 +21,9 @@ class SlateSelect<T> extends StatefulWidget {
     required this.labelOf,
     required this.onChanged,
     this.minWidth = 0,
+    this.styleOf,
+    this.onSecondaryTap,
+    this.actions = const <Widget>[],
     super.key,
   });
 
@@ -28,6 +31,21 @@ class SlateSelect<T> extends StatefulWidget {
   final List<T> values;
   final String Function(T value) labelOf;
   final ValueChanged<T> onChanged;
+
+  /// How a value's row in the list is written, over the list's own style: a
+  /// typeface in itself, a heading as it will look. Its row grows with it. The
+  /// trigger stays as it is, being one line of the toolbar it is in.
+  ///
+  /// The list has a ground of its own, so a colour from anywhere else is best
+  /// put through [SlatePalette.legible].
+  final TextStyle Function(T value)? styleOf;
+
+  /// A right-click on a value in the list, and where. The list closes first.
+  final void Function(T value, Offset globalPosition)? onSecondaryTap;
+
+  /// Rows under the values and apart from them, such as a [SlateMenuItem] for
+  /// making a new one.
+  final List<Widget> actions;
 
   /// Set this when several selects sit side by side and should not jump about
   /// as their values change width.
@@ -81,8 +99,14 @@ class _SlateSelectState<T> extends State<SlateSelect<T>> {
             _SelectRow(
               label: widget.labelOf(value),
               selected: value == widget.value,
+              style: widget.styleOf?.call(value),
               onPressed: () => widget.onChanged(value),
+              onSecondaryTap: widget.onSecondaryTap == null
+                  ? null
+                  : (at) => widget.onSecondaryTap!(value, at),
             ),
+          if (widget.actions.isNotEmpty) const SlateMenuSeparator(),
+          ...widget.actions,
         ],
         builder: (context, controller, _) {
           final lit = _hover || controller.isOpen;
@@ -109,6 +133,9 @@ class _SlateSelectState<T> extends State<SlateSelect<T>> {
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    // The chevron at the end of the width it was given, where
+                    // it is in every list box, whatever the value's length.
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       Flexible(
                         child: Text(
@@ -369,11 +396,15 @@ class _SelectRow extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.onPressed,
+    this.style,
+    this.onSecondaryTap,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onPressed;
+  final TextStyle? style;
+  final ValueChanged<Offset>? onSecondaryTap;
 
   @override
   State<_SelectRow> createState() => _SelectRowState();
@@ -403,19 +434,32 @@ class _SelectRowState extends State<_SelectRow> with SlateMenuRow<_SelectRow> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: choose,
+        onSecondaryTapUp: widget.onSecondaryTap == null
+            ? null
+            : (details) {
+                SlateMenuScope.maybeOf(context)?.closeAll();
+                widget.onSecondaryTap!(details.globalPosition);
+              },
         child: Container(
-          height: theme.metrics.compactRowHeight,
-          constraints: const BoxConstraints(minWidth: 118),
-          padding: const EdgeInsets.symmetric(horizontal: 9),
+          height: widget.style == null ? theme.metrics.compactRowHeight : null,
+          constraints: BoxConstraints(
+            minWidth: 118,
+            minHeight: theme.metrics.compactRowHeight,
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: 9,
+            vertical: widget.style == null ? 0 : 3,
+          ),
           color: isLit ? theme.palette.selected : const Color(0x00000000),
           child: Row(
             children: <Widget>[
               Expanded(
                 child: Text(
                   widget.label,
-                  style: theme.textStyle.copyWith(
-                    fontSize: theme.metrics.smallFontSize,
-                  ),
+                  maxLines: 1,
+                  style: theme.textStyle
+                      .copyWith(fontSize: theme.metrics.smallFontSize)
+                      .merge(widget.style),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
