@@ -421,6 +421,19 @@ void main() {
   });
 
   group('SlateField', () {
+    testWidgets('of several lines takes Enter as text', (tester) async {
+      final controller = TextEditingController(text: 'one');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        wrap(Center(child: SlateField(controller: controller, lines: 4))),
+      );
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.maxLines, 4);
+      expect(tester.getSize(find.byType(SlateField)).height, greaterThan(50));
+      await tester.enterText(find.byType(TextField), 'one\ntwo');
+      expect(controller.text, 'one\ntwo');
+    });
+
     testWidgets('obscures its text and turns off suggestions with it', (
       tester,
     ) async {

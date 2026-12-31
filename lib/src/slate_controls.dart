@@ -515,6 +515,7 @@ class SlateField extends StatelessWidget {
     this.hint,
     this.obscureText = false,
     this.enabled = true,
+    this.lines = 1,
     super.key,
   });
 
@@ -543,16 +544,21 @@ class SlateField extends StatelessWidget {
   /// carries everywhere else in this kit.
   final bool enabled;
 
+  /// How many lines it shows. With more than one, Enter starts another.
+  final int lines;
+
   @override
   Widget build(BuildContext context) {
     final theme = context.slate;
     final palette = theme.palette;
     return SizedBox(
       width: width,
-      height: theme.metrics.fieldHeight,
+      height: lines == 1 ? theme.metrics.fieldHeight : null,
       child: TextField(
         controller: controller,
         enabled: enabled,
+        minLines: lines == 1 ? null : lines,
+        maxLines: lines,
         focusNode: focusNode,
         autofocus: autofocus,
         onChanged: onChanged,
@@ -568,7 +574,9 @@ class SlateField extends StatelessWidget {
           fontSize: theme.metrics.smallFontSize,
           color: enabled ? null : palette.inkDim,
         ),
-        textAlignVertical: TextAlignVertical.center,
+        textAlignVertical: lines == 1
+            ? TextAlignVertical.center
+            : TextAlignVertical.top,
         decoration: InputDecoration(
           // Not dense: a dense decoration draws its box around the line of text
           // and ignores the height it was given, so a field promised
@@ -579,7 +587,10 @@ class SlateField extends StatelessWidget {
           fillColor: palette.field,
           hintText: hint,
           hintStyle: theme.dimTextStyle,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: lines == 1 ? 0 : 8,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(theme.metrics.radius),
             borderSide: BorderSide(color: palette.fieldBorder),

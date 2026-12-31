@@ -21,6 +21,7 @@ and the package uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SlateSelect.styleOf`, `onSecondaryTap` and `actions`: a list whose rows are
   each written in a style of their own, can be right-clicked, and has commands
   under them.
+- `SlateField.lines`, for text of more than one line.
 - `SlateCombo.completes`, which writes the rest of a value as its beginning is
   typed.
 - `SlatePalette.legible`, which makes a colour chosen for another ground readable
